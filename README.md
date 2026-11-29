@@ -7,7 +7,7 @@ It wraps the native Bugsee 7.x SDKs (it is not a reimplementation), so a report 
 native app produces, plus what only Dart can see: the widget tree, `dart:io` network traffic, `print` output and Dart
 errors.
 
-> **Version 10.0.0-beta.1, not published yet.** This is a clean rewrite for the 7.x native SDKs and a **breaking change from
+> **Beta, published on pub.dev as a prerelease.** This is a clean rewrite for the 7.x native SDKs and a **breaking change from
 > 9.x**: see [doc/migration-from-9x.md](doc/migration-from-9x.md). Whether a 9.x compatibility layer is offered has not been
 > decided. Everything below was verified on Android emulators and iOS simulators; physical devices (an Android 14 phone, an iPhone XS, an iPhone 16 Pro)
 > ran only part of the integration tests, with some failures and unverified reports (see [Platform support and limits](#platform-support-and-limits)).
@@ -32,19 +32,21 @@ dependencies:
   bugsee_flutter: ^10.0.0-beta.1
 ```
 
-That resolves once the version is published. **Until then**, depend on the repository (checked with Flutter 3.50.0):
+A prerelease is not selected by a plain `^9.0.0` or by `flutter pub add bugsee_flutter` while a stable 9.x exists: ask for it
+explicitly, as above (`flutter pub add bugsee_flutter:^10.0.0-beta.1`).
+
+The feedback package (below) is not on pub.dev yet. Until it is, add it from the repository tag, next to the hosted core (no
+`dependency_overrides:` needed):
 
 ```yaml
 dependencies:
-  bugsee_flutter:
+  bugsee_flutter: ^10.0.0-beta.1
+  bugsee_flutter_feedback:
     git:
       url: https://github.com/bugsee/bugsee-flutter.git
-      ref: main
+      path: packages/bugsee_flutter_feedback
+      ref: v10.0.0-beta.1
 ```
-
-The feedback package (below) needs its own git entry (`path: packages/bugsee_flutter_feedback`, same `url` and `ref`) **and** a
-`dependency_overrides:` entry for `bugsee_flutter` with the same git source, because its hosted constraint on the core cannot resolve
-while the core is unpublished.
 
 ### Android
 

@@ -360,7 +360,21 @@ void main() {
       );
       expect(wrapperObjc, contains('dispatchPhase:BGSFlutterReportPhaseAfter'));
       expect(wrapperObjc, isNot(contains('completion();')));
-      expect(wrapperObjc, contains('onMainThread:[NSThread isMainThread]'));
+      // The path (it only picks the time budget) is read at the call, from
+      // the SDK's own answer where it has one: with bugsee-cocoa#355 live
+      // handlers run off main, so the thread alone would give every live
+      // report the recovery budget.
+      expect(
+        wrapperObjc,
+        contains(
+          'completionAwaited:BGSFlutterReportCompletionAwaited([Bugsee class])',
+        ),
+      );
+      expect(wrapperObjc, isNot(contains('isMainThread')));
+      expect(
+        pipelineObjc,
+        contains('NSSelectorFromString(@"reportHandlerCompletionAwaited")'),
+      );
     });
   });
 }

@@ -320,7 +320,8 @@ static NSData *Buffer(int32_t version, int32_t l, int32_t t, int32_t r, int32_t 
   XCTAssertEqual(requests.count, 2u, @"both phases reached the Dart end, off the main thread");
   XCTAssertFalse(requests[0].after);
   XCTAssertTrue(requests[1].after);
-  // Off main, so the recovery budget (inside the SDK's 3 s cap).
+  // Off main and outside any live SDK handler call, so the recovery budget (inside the SDK's
+  // 3 s cap), whether or not the SDK answers `reportHandlerCompletionAwaited` itself.
   XCTAssertEqual(requests[0].deadlineMs, BGSFlutterReportRecoveryDeadlineMs);
   @synchronized(lock) {
     XCTAssertEqual(completions, 0u, @"nothing completed: the SDK waits for Dart or the deadline");

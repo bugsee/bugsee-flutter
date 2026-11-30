@@ -91,8 +91,9 @@ The same applies to created reports and report-handler state.
 
 ### Threads
 
-* **No native wait for Dart on the platform thread.** iOS calls a report handler on the main thread and Dart's reply needs it, so a wait is
-  a deadlock. The report-handler pipeline never waits (the SDK has its own timer), completes the SDK's callback exactly once, and a
+* **No native wait for Dart on the platform thread.** Up to 7.1.0 the iOS SDK calls a live report handler on the main thread and Dart's reply
+  needs it, so a wait is a deadlock; later SDKs call it on their serial handler queue, where a wait holds the handlers of every report.
+  The report-handler pipeline never waits (the SDK has its own timer), completes the SDK's callback exactly once, and a
   drift guard greps the report path for blocking primitives. `isTerminating` never reaches Dart.
 * **The `vh` answer is synchronous.** The SDK asks for the view hierarchy on the main thread with a 500 ms budget (iOS does not ask the wrapper at all for a snapshot made on the main thread), so the wrapper answers
   from a native snapshot cache that Dart keeps current; it never waits for Dart.

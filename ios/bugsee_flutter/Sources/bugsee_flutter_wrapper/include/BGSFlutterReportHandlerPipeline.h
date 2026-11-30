@@ -47,8 +47,11 @@ FOUNDATION_EXPORT int64_t BGSFlutterReportDeadlineMs(BOOL completionAwaited);
 /// `+reportHandlerCompletionAwaited` (`Bugsee.SPI`, bugsee-cocoa#355) is asked: it no longer
 /// calls live handlers on main. One that does not (up to 7.1.0) calls live handlers on the main
 /// thread and recovery ones off it, so the thread answers. Looked up at run time, so this builds
-/// against either.
+/// against either; a method by that name that is not a `BOOL` getter counts as no answer.
 FOUNDATION_EXPORT BOOL BGSFlutterReportCompletionAwaited(Class _Nullable sdk);
+/// Whether `BGSFlutterReportCompletionAwaited` takes `sdk`'s own answer: `sdk` has the class
+/// method `+reportHandlerCompletionAwaited`, taking nothing and returning `BOOL`.
+FOUNDATION_EXPORT BOOL BGSFlutterReportSdkAnswersCompletionAwaited(Class _Nullable sdk);
 /// The margin kept under an SDK budget: a third of it, at most 10 s.
 FOUNDATION_EXPORT int64_t BGSFlutterReportMarginMs(int64_t sdkMs);
 /// What is left of `budgetMs` once `elapsedMs` has passed; never negative. Zero means "already over":

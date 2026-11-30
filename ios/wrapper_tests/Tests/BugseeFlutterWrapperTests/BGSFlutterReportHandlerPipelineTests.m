@@ -34,6 +34,36 @@ static BOOL gAnsweringSdkAwaits;
 @implementation BGSFlutterSilentSdk
 @end
 
+/// The right name, the wrong type: calling it as a BOOL getter would be undefined behaviour.
+@interface BGSFlutterWronglyTypedSdk : NSObject
+@end
+@implementation BGSFlutterWronglyTypedSdk
++ (NSNumber *)reportHandlerCompletionAwaited {
+  return @NO;
+}
+@end
+
+/// The last iOS SDK that does not answer `+reportHandlerCompletionAwaited`: live handlers on main.
+static NSString *const kLastIosSdkWithoutTheAnswer = @"7.1.0";
+
+/// Whether `version` is after `base`, by MAJOR.MINOR.PATCH only: a prerelease counts as its
+/// version (7.2.0-beta1 as 7.2.0), so the comparison never depends on how a suffix sorts.
+static BOOL VersionIsAfter(NSString *version, NSString *base) {
+  NSArray<NSString *> *(^core)(NSString *) = ^NSArray<NSString *> *(NSString *v) {
+    return [[v componentsSeparatedByString:@"-"].firstObject componentsSeparatedByString:@"."];
+  };
+  NSArray<NSString *> *a = core(version);
+  NSArray<NSString *> *b = core(base);
+  for (NSUInteger i = 0; i < MAX(a.count, b.count); i++) {
+    const NSInteger x = i < a.count ? a[i].integerValue : 0;
+    const NSInteger y = i < b.count ? b[i].integerValue : 0;
+    if (x != y) {
+      return x > y;
+    }
+  }
+  return NO;
+}
+
 /// Async and waited for: a `dispatch_sync` runs its block on the calling thread, main here.
 static BOOL AwaitedOffMain(Class sdk) {
   __block BOOL awaited = YES;
@@ -350,6 +380,7 @@ static BOOL AwaitedOffMain(Class sdk) {
 /// An SDK with bugsee-cocoa#355 calls live handlers on its own queue, not main, and says which
 /// path a call is on. Its answer is taken whatever the thread.
 - (void)testAnSdkThatAnswersIsAskedWhateverTheThread {
+  XCTAssertTrue(BGSFlutterReportSdkAnswersCompletionAwaited([BGSFlutterAnsweringSdk class]));
   gAnsweringSdkAwaits = YES;
   XCTAssertTrue(BGSFlutterReportCompletionAwaited([BGSFlutterAnsweringSdk class]));
   XCTAssertTrue(AwaitedOffMain([BGSFlutterAnsweringSdk class]), @"live, on the SDK's handler queue");
@@ -359,21 +390,42 @@ static BOOL AwaitedOffMain(Class sdk) {
   XCTAssertFalse(AwaitedOffMain([BGSFlutterAnsweringSdk class]));
 }
 
-/// Up to iOS SDK 7.1.0 the SDK says nothing, and calls live handlers on main and recovery ones off it.
+/// Up to iOS SDK 7.1.0 the SDK says nothing, and calls live handlers on main and recovery ones
+/// off it.
 - (void)testAnSdkWithoutTheAnswerIsReadByTheThread {
+  XCTAssertFalse(BGSFlutterReportSdkAnswersCompletionAwaited([BGSFlutterSilentSdk class]));
+  XCTAssertFalse(BGSFlutterReportSdkAnswersCompletionAwaited(Nil));
   XCTAssertTrue(BGSFlutterReportCompletionAwaited([BGSFlutterSilentSdk class]));
   XCTAssertFalse(AwaitedOffMain([BGSFlutterSilentSdk class]));
   XCTAssertTrue(BGSFlutterReportCompletionAwaited(Nil));
   XCTAssertFalse(AwaitedOffMain(Nil));
 }
 
-/// The pin bump's tripwire. The SDK is asked by selector NAME, so nothing else notices if it names
-/// the property differently: live reports would quietly fall back to the thread, which on such an
-/// SDK says "recovery" and gives Dart 2 s instead of 20. iOS SDK 7.1.0 does not answer it; a pin
-/// after it must (bugsee-cocoa#355). If this fails on a pin bump: an SDK that still calls live
-/// handlers on main needs the version below raised; one that renamed the property needs the name
-/// in `BGSFlutterReportCompletionAwaited` fixed.
-- (void)testThePinnedSdkAnswersTheSignalExactlyWhenItIsNewerThan710 {
+/// A method by that name that is not a BOOL getter (here it returns an object) is not called: it
+/// counts as no answer, and the thread answers.
+- (void)testAMethodByThatNameThatIsNotABoolGetterIsNoAnswer {
+  XCTAssertFalse(BGSFlutterReportSdkAnswersCompletionAwaited([BGSFlutterWronglyTypedSdk class]));
+  XCTAssertTrue(BGSFlutterReportCompletionAwaited([BGSFlutterWronglyTypedSdk class]));
+  XCTAssertFalse(AwaitedOffMain([BGSFlutterWronglyTypedSdk class]));
+}
+
+- (void)testVersionsCompareByTheirNumbers {
+  XCTAssertTrue(VersionIsAfter(@"7.2.0", @"7.1.0"));
+  XCTAssertTrue(VersionIsAfter(@"7.1.1", @"7.1.0"));
+  XCTAssertTrue(VersionIsAfter(@"7.10.0", @"7.9.0"));
+  XCTAssertTrue(VersionIsAfter(@"7.2.0-beta1", @"7.1.0"));
+  XCTAssertFalse(VersionIsAfter(@"7.1.0", @"7.1.0"));
+  XCTAssertFalse(VersionIsAfter(@"7.1.0-beta2", @"7.1.0"), @"a prerelease counts as its version");
+  XCTAssertFalse(VersionIsAfter(@"7.0.1", @"7.1.0"));
+}
+
+/// The pin bump's tripwire. The SDK is asked by selector NAME and type, so nothing else notices if
+/// it names or types the property differently: live reports would quietly fall back to the
+/// thread, which on such an SDK says "recovery" and gives Dart 2 s instead of 20. If this fails
+/// on a pin bump: an SDK that still calls live handlers on main (a 7.1.x patch, say) moves
+/// `kLastIosSdkWithoutTheAnswer` up; one that renamed or retyped the property needs
+/// `BGSFlutterReportCompletionAwaited` changed to match.
+- (void)testThePinnedSdkAnswersExactlyWhenItIsAfterTheLastOneWithoutTheAnswer {
   NSString *root = @__FILE__;
   for (int i = 0; i < 5; i++) {  // Tests/BugseeFlutterWrapperTests/<file> under ios/wrapper_tests
     root = root.stringByDeletingLastPathComponent;
@@ -384,9 +436,9 @@ static BOOL AwaitedOffMain(Class sdk) {
   XCTAssertNotNil(pin);
   Class sdk = NSClassFromString(@"Bugsee");
   XCTAssertNotNil(sdk);
-  const BOOL answers = [sdk respondsToSelector:NSSelectorFromString(@"reportHandlerCompletionAwaited")];
-  const BOOL after710 = [pin compare:@"7.1.0" options:NSNumericSearch] == NSOrderedDescending;
-  XCTAssertEqual(answers, after710, @"the pinned iOS SDK %@ %@ +reportHandlerCompletionAwaited", pin,
+  const BOOL answers = BGSFlutterReportSdkAnswersCompletionAwaited(sdk);
+  XCTAssertEqual(answers, VersionIsAfter(pin, kLastIosSdkWithoutTheAnswer),
+                 @"the pinned iOS SDK %@ %@ +(BOOL)reportHandlerCompletionAwaited", pin,
                  answers ? @"answers" : @"does not answer");
   // Off main and outside a live handler call, nothing is awaited, on either kind of SDK.
   XCTAssertFalse(AwaitedOffMain(sdk));

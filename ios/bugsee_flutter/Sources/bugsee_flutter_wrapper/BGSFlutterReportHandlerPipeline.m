@@ -1,5 +1,6 @@
 #import "BGSFlutterReportHandlerPipeline.h"
 
+#import <objc/runtime.h>
 #import <os/lock.h>
 
 #import "BGSFlutterReportOps.h"
@@ -23,12 +24,35 @@ int64_t BGSFlutterReportDeadlineMs(BOOL completionAwaited) {
   return completionAwaited ? BGSFlutterReportLiveDeadlineMs : BGSFlutterReportRecoveryDeadlineMs;
 }
 
+// By name: the pinned SDK's headers may not declare it yet.
+static SEL BGSFlutterAwaitedSelector(void) {
+  return NSSelectorFromString(@"reportHandlerCompletionAwaited");
+}
+
+// The class method, only if it is the BOOL getter this file calls it as: anything else under that
+// name is not called through a `BOOL (*)(id, SEL)` cast.
+static Method BGSFlutterAwaitedMethod(Class sdk) {
+  if (sdk == Nil) {
+    return NULL;
+  }
+  Method method = class_getClassMethod(sdk, BGSFlutterAwaitedSelector());
+  if (method == NULL || method_getNumberOfArguments(method) != 2) {
+    return NULL;
+  }
+  char returnType[8] = {0};
+  method_getReturnType(method, returnType, sizeof returnType);
+  return strcmp(returnType, @encode(BOOL)) == 0 ? method : NULL;
+}
+
+BOOL BGSFlutterReportSdkAnswersCompletionAwaited(Class sdk) {
+  return BGSFlutterAwaitedMethod(sdk) != NULL;
+}
+
 BOOL BGSFlutterReportCompletionAwaited(Class sdk) {
-  // By name: the pinned SDK's headers may not declare it yet.
-  SEL awaited = NSSelectorFromString(@"reportHandlerCompletionAwaited");
-  if (sdk != Nil && [sdk respondsToSelector:awaited]) {
-    BOOL (*answer)(id, SEL) = (BOOL (*)(id, SEL))[sdk methodForSelector:awaited];
-    return answer(sdk, awaited);
+  Method method = BGSFlutterAwaitedMethod(sdk);
+  if (method != NULL) {
+    BOOL (*answer)(id, SEL) = (BOOL (*)(id, SEL))method_getImplementation(method);
+    return answer(sdk, BGSFlutterAwaitedSelector());
   }
   return NSThread.isMainThread;
 }

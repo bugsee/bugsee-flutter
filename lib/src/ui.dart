@@ -4,6 +4,9 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:bugsee_flutter/src/types_internal.dart';
+// TextField lives in the Material library. package:material_ui (its replacement
+// since Flutter 3.47) does not exist for the Flutter versions this 9.x line supports.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:typed_data';

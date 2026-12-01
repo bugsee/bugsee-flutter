@@ -12,14 +12,16 @@ typedef NS_ENUM(NSInteger, BGSFlutterReportPhase) {
 /// 10 s), never more (workbook 7.3.5). From the iOS SDK (`origin/release`,
 /// `BGSIssueReportingCoordinator.{h,m}`, `BugseeSPI.h` `BGSReportHandler`):
 ///
-/// - LIVE (a report raised by the running app): handlers are called on the MAIN thread, one
-///   after another, and each completion is waited for, up to `reportHandlerCallbackTimeout`
-///   (30 s; iOS has no option for it) per handler and `reportHandlerChainTimeout` (60 s) for
-///   the chain. The SDK starts that timer when it QUEUES the handler (`timedCallbackWithContinuation`,
-///   before the hop to main); ours starts when the handler is entered, and the wait in between (main busy)
-///   cannot be observed, so the margin absorbs it: a handler that waited for main longer than the margin
-///   can still overrun the SDK's deadline, and an edit then is accepted here although the SDK has moved
-///   on. Ours is 20 s of the 30 s.
+/// - LIVE (a report raised by the running app): handlers are called one after another, and each
+///   completion is waited for, up to `reportHandlerCallbackTimeout` (30 s; iOS has no option for
+///   it) per handler and `reportHandlerChainTimeout` (60 s) for the chain. Up to iOS SDK 7.1.0 they are
+///   called on the MAIN thread; with bugsee-cocoa#355 on a serial SDK queue, never main, so a hang
+///   report reaches the handler while main is blocked (Dart still cannot answer before main frees
+///   up: its reply needs main). The SDK starts that timer when it QUEUES the handler
+///   (`timedCallbackWithContinuation`, before the hop); ours starts when the handler is entered, and
+///   the wait in between (main, or the SDK's handler queue, busy) cannot be observed, so the margin
+///   absorbs it: a handler that waited longer than the margin can still overrun the SDK's deadline,
+///   and an edit then is accepted here although the SDK has moved on. Ours is 20 s of the 30 s.
 /// - RECOVERY (next launch): handlers are called on a GCD worker, NEVER main, the caller
 ///   waits at most `boundedReportHandlerCap` (3 s) for the handler to RETURN, and the
 ///   completion is not waited for; one that arrives later re-persists the report, until the
@@ -27,17 +29,29 @@ typedef NS_ENUM(NSInteger, BGSFlutterReportPhase) {
 /// - TERMINATING (`isTerminating = YES`): no producer exists on iOS today; if one appears
 ///   the process dies when the handler returns. Never reaches Dart.
 ///
-/// The SDK does not say which of the first two it is except by the thread (`BugseeSPI.h`),
-/// so that is the signal, used for the time budget and nothing else: never passed to Dart and
-/// never read as "this is a recovered crash" (workbook 7.2.3).
+/// Which of the first two it is comes from `BGSFlutterReportCompletionAwaited`: the SDK's own
+/// answer where it has one, the thread on an SDK that has none. It is used for the time budget
+/// and nothing else: never passed to Dart and never read as "this is a recovered crash"
+/// (workbook 7.2.3).
 FOUNDATION_EXPORT const int64_t BGSFlutterReportLiveDeadlineMs;
 FOUNDATION_EXPORT const int64_t BGSFlutterReportRecoveryDeadlineMs;
 /// The SDK's own limits the two above sit inside; repeated here so a test can compare them.
 FOUNDATION_EXPORT const int64_t BGSFlutterReportSdkLiveHandlerTimeoutMs;
 FOUNDATION_EXPORT const int64_t BGSFlutterReportSdkBoundedCapMs;
 
-/// The deadline for a dispatch on the main thread (live) or off it (recovery).
-FOUNDATION_EXPORT int64_t BGSFlutterReportDeadlineMs(BOOL onMainThread);
+/// The deadline for a dispatch whose completion the SDK waits for (live) or does not (recovery).
+FOUNDATION_EXPORT int64_t BGSFlutterReportDeadlineMs(BOOL completionAwaited);
+/// Whether the SDK waits for the completion of the handler call running on this thread: the
+/// LIVE path. Call it synchronously in the handler, before anything hops. `sdk` is the SDK's
+/// `Bugsee` class (a test passes a stand-in). An SDK that answers
+/// `+reportHandlerCompletionAwaited` (`Bugsee.SPI`, bugsee-cocoa#355) is asked: it no longer
+/// calls live handlers on main. One that does not (up to 7.1.0) calls live handlers on the main
+/// thread and recovery ones off it, so the thread answers. Looked up at run time, so this builds
+/// against either; a method by that name that is not a `BOOL` getter counts as no answer.
+FOUNDATION_EXPORT BOOL BGSFlutterReportCompletionAwaited(Class _Nullable sdk);
+/// Whether `BGSFlutterReportCompletionAwaited` takes `sdk`'s own answer: `sdk` has the class
+/// method `+reportHandlerCompletionAwaited`, taking nothing and returning `BOOL`.
+FOUNDATION_EXPORT BOOL BGSFlutterReportSdkAnswersCompletionAwaited(Class _Nullable sdk);
 /// The margin kept under an SDK budget: a third of it, at most 10 s.
 FOUNDATION_EXPORT int64_t BGSFlutterReportMarginMs(int64_t sdkMs);
 /// What is left of `budgetMs` once `elapsedMs` has passed; never negative. Zero means "already over":
@@ -103,12 +117,13 @@ typedef NS_ENUM(NSInteger, BGSFlutterReportEditResult) {
 /// gets there first: Dart completing the handle, its deadline, the engine detaching, a failure
 /// to reach Dart, or an error in here (7.1.2). Nothing in here throws into the SDK.
 ///
-/// WHY NOTHING HERE EVER WAITS (the deadlock): on the LIVE path the SDK calls the handler on
+/// WHY NOTHING HERE EVER WAITS (the deadlock): up to iOS SDK 7.1.0 the SDK calls a LIVE handler on
 /// the MAIN thread, and Dart's reply is delivered by the main thread. A handler that blocked
-/// for the reply would deadlock on the very thread that must deliver it. So `dispatch...`
-/// registers the handle, arms the deadline, posts the request to the main queue and RETURNS;
-/// the SDK is already waiting for the completion on its own timer. The completion runs later,
-/// on whichever thread finishes the handle.
+/// for the reply would deadlock on the very thread that must deliver it. Later SDKs call it on
+/// their serial handler queue instead, where a wait would hold the handlers of every other
+/// report. So `dispatch...` registers the handle, arms the deadline, posts the request to the
+/// main queue and RETURNS; the SDK is already waiting for the completion on its own timer. The
+/// completion runs later, on whichever thread finishes the handle.
 ///
 /// WHEN DART IS NOT ASKED: `isTerminating` (the process dies when this returns and the Dart
 /// runtime may be gone; nothing is even read from the report), no registered Dart handler for
@@ -153,13 +168,13 @@ typedef NS_ENUM(NSInteger, BGSFlutterReportEditResult) {
 - (void)detachOwner:(id)owner;
 
 /// The SDK's entry point (`id<BGSReportContract>` as `id`, so this header needs no SDK
-/// import). `onMainThread` is `NSThread.isMainThread` at the call, read by the caller so a
-/// test can choose. Returns promptly on every path, never blocks, never throws, and arranges for
+/// import). `completionAwaited` is `BGSFlutterReportCompletionAwaited` at the call, read by the
+/// caller so a test can choose. Returns promptly on every path, never blocks, never throws, and arranges for
 /// `completion` to run exactly once.
 - (void)dispatchPhase:(BGSFlutterReportPhase)phase
                report:(nullable id)report
         isTerminating:(BOOL)isTerminating
-         onMainThread:(BOOL)onMainThread
+    completionAwaited:(BOOL)completionAwaited
            completion:(nullable dispatch_block_t)completion;
 
 /// Dart completed the handle. Returns whether THIS call ran the SDK's completion.

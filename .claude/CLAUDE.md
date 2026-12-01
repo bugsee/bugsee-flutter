@@ -46,8 +46,11 @@ long form of everything below), `doc/api-surface.md`, `doc/verification.md` (dev
   PHYSICAL pixels, iOS POINTS (never multiply by `UIScreen.scale`); scale, add position, THEN floor l/t and ceil r/b; versions derived from what is
   served (per display, never 0, no-op never moves them); anything unplaceable serves the WHOLE display (fail closed), only a view known off-screen
   serves nothing; a failed publish is retried and never abandoned. Known limit: a newly appearing region is in the clear for its first frame.
-- **Report handlers** (Part 7): the SDK completion runs exactly once on every path and the pipeline NEVER blocks (iOS runs the handler on the
-  main thread, which Dart's reply needs); `isTerminating` never reaches Dart; the window is the SDK's budget less a margin (numbers extracted from SDK
+- **Report handlers** (Part 7): the SDK completion runs exactly once on every path and the pipeline NEVER blocks (the iOS SDK up to 7.1.0 runs a
+  live handler on the main thread, which Dart's reply needs; later SDKs run it on a serial handler queue, which a wait would hold for every
+  report); iOS reads the path with `BGSFlutterReportCompletionAwaited` at the call (the SDK's `+reportHandlerCompletionAwaited`,
+  bugsee-cocoa#355; the thread only on an SDK without it), never with `isMainThread` at the call site; `isTerminating` never reaches Dart; the
+  window is the SDK's budget less a margin (numbers extracted from SDK
   source into `test/fixtures/report_enums.json`, not copied from the wrapper); `onBefore` at-most-once, `onAfter` at-least-once with a stable
   `deliveryId`; an Android native-crash report recovered after a normal session is dispatched on `BugseeReportHandlerThread` with the live window
   (device-measured), the early-crash path completes at once; a late edit is `ReportClosedError`. Guard: `test/report_handlers_drift_test.dart`.

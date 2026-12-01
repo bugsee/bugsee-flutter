@@ -61,11 +61,7 @@ class BugseeCallbacks {
           wrappedEvent = await _bugseeNetworkFilterCallback!(wrappedEvent);
           var finalValue = BugseeNetworkEventImpl.augmentAndExtendOriginalEvent(
               originalEvent, wrappedEvent);
-          if (finalValue != null) {
-            return Future.value(finalValue);
-          } else {
-            return Future.value(null);
-          }
+          return finalValue;
         }
       } catch (e) {
         // TODO: log error here

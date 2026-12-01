@@ -3,7 +3,6 @@
 buildscript {
     repositories {
         google()
-        jcenter()
     }
 
     dependencies {
@@ -21,7 +20,7 @@ version '99.99.99'
 rootProject.allprojects {
     repositories {
         google()
-        jcenter()
+        mavenCentral()
     }
 
 //    gradle.projectsEvaluated {

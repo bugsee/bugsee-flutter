@@ -76,7 +76,7 @@ void main() {
       final text = File('$dir/android.json').readAsStringSync();
       expect(
         sync.manifestProblems(text, sdk: 'android', version: '7.5.0'),
-        contains(contains('sdkVersion is 7.6.0, the pin is 7.5.0')),
+        contains(contains('sdkVersion is 7.7.0, the pin is 7.5.0')),
       );
       expect(
         sync.manifestProblems(text, sdk: 'ios', version: '7.5.0'),
@@ -125,11 +125,12 @@ void main() {
     final shared = a.keys.toSet().intersection(i.keys.toSet());
 
     test('counts, so a changed option surface is noticed', () {
-      // Android 7.6.0: 88 (85 public + 3 hidden). iOS 7.1.0: 72 (71 public + 1 hidden). Unchanged since 7.5.0 / 7.0.1.
-      expect(a.length, 88);
+      // Android 7.7.0: 89 (86 public + 3 hidden; 7.7.0 added detect.exit.memory_limit). iOS 7.2.0: 72 (71 public + 1 hidden),
+      // unchanged since 7.0.1.
+      expect(a.length, 89);
       expect(i.length, 72);
       expect(shared.length, 52);
-      expect(a.keys.toSet().difference(i.keys.toSet()).length, 36);
+      expect(a.keys.toSet().difference(i.keys.toSet()).length, 37);
       expect(i.keys.toSet().difference(a.keys.toSet()).length, 20);
     });
 

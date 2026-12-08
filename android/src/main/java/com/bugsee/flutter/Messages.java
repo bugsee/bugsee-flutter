@@ -1536,6 +1536,23 @@ public class Messages {
       this.screenshots = setterArg;
     }
 
+    /**
+     * Whether the captured video goes into the bundle (Android 7.7.0 `Report.isVideoIncluded`, iOS
+     * 7.2.0 `BGSReportContract.videoIncluded`, an optional member there). True when the SDK has none.
+     */
+    private @NonNull Boolean videoIncluded;
+
+    public @NonNull Boolean getVideoIncluded() {
+      return videoIncluded;
+    }
+
+    public void setVideoIncluded(@NonNull Boolean setterArg) {
+      if (setterArg == null) {
+        throw new IllegalStateException("Nonnull field \"videoIncluded\" is null.");
+      }
+      this.videoIncluded = setterArg;
+    }
+
     /** Constructor is non-public to enforce null safety; use Builder. */
     ReportSnapshotMessage() {}
 
@@ -1544,18 +1561,18 @@ public class Messages {
       if (this == o) { return true; }
       if (o == null || getClass() != o.getClass()) { return false; }
       ReportSnapshotMessage that = (ReportSnapshotMessage) o;
-      return pigeonDeepEquals(id, that.id) && pigeonDeepEquals(type, that.type) && pigeonDeepEquals(summary, that.summary) && pigeonDeepEquals(reportDescription, that.reportDescription) && pigeonDeepEquals(email, that.email) && pigeonDeepEquals(severity, that.severity) && pigeonDeepEquals(labels, that.labels) && pigeonDeepEquals(attributes, that.attributes) && pigeonDeepEquals(attachments, that.attachments) && pigeonDeepEquals(screenshots, that.screenshots);
+      return pigeonDeepEquals(id, that.id) && pigeonDeepEquals(type, that.type) && pigeonDeepEquals(summary, that.summary) && pigeonDeepEquals(reportDescription, that.reportDescription) && pigeonDeepEquals(email, that.email) && pigeonDeepEquals(severity, that.severity) && pigeonDeepEquals(labels, that.labels) && pigeonDeepEquals(attributes, that.attributes) && pigeonDeepEquals(attachments, that.attachments) && pigeonDeepEquals(screenshots, that.screenshots) && pigeonDeepEquals(videoIncluded, that.videoIncluded);
     }
 
     @Override
     public int hashCode() {
-      Object[] fields = new Object[] {getClass(), id, type, summary, reportDescription, email, severity, labels, attributes, attachments, screenshots};
+      Object[] fields = new Object[] {getClass(), id, type, summary, reportDescription, email, severity, labels, attributes, attachments, screenshots, videoIncluded};
       return pigeonDeepHashCode(fields);
     }
 
     @Override
     public String toString() {
-      return "ReportSnapshotMessage{" + "id=" + id + ", " + "type=" + type + ", " + "summary=" + summary + ", " + "reportDescription=" + reportDescription + ", " + "email=" + email + ", " + "severity=" + severity + ", " + "labels=" + labels + ", " + "attributes=" + attributes + ", " + "attachments=" + attachments + ", " + "screenshots=" + screenshots + "}";
+      return "ReportSnapshotMessage{" + "id=" + id + ", " + "type=" + type + ", " + "summary=" + summary + ", " + "reportDescription=" + reportDescription + ", " + "email=" + email + ", " + "severity=" + severity + ", " + "labels=" + labels + ", " + "attributes=" + attributes + ", " + "attachments=" + attachments + ", " + "screenshots=" + screenshots + ", " + "videoIncluded=" + videoIncluded + "}";
     }
 
     public static final class Builder {
@@ -1640,6 +1657,14 @@ public class Messages {
         return this;
       }
 
+      private @Nullable Boolean videoIncluded;
+
+      @CanIgnoreReturnValue
+      public @NonNull Builder setVideoIncluded(@NonNull Boolean setterArg) {
+        this.videoIncluded = setterArg;
+        return this;
+      }
+
       public @NonNull ReportSnapshotMessage build() {
         ReportSnapshotMessage pigeonReturn = new ReportSnapshotMessage();
         pigeonReturn.setId(id);
@@ -1652,13 +1677,14 @@ public class Messages {
         pigeonReturn.setAttributes(attributes);
         pigeonReturn.setAttachments(attachments);
         pigeonReturn.setScreenshots(screenshots);
+        pigeonReturn.setVideoIncluded(videoIncluded);
         return pigeonReturn;
       }
     }
 
     @NonNull
     ArrayList<Object> toList() {
-      ArrayList<Object> toListResult = new ArrayList<>(10);
+      ArrayList<Object> toListResult = new ArrayList<>(11);
       toListResult.add(id);
       toListResult.add(type);
       toListResult.add(summary);
@@ -1669,6 +1695,7 @@ public class Messages {
       toListResult.add(attributes);
       toListResult.add(attachments);
       toListResult.add(screenshots);
+      toListResult.add(videoIncluded);
       return toListResult;
     }
 
@@ -1694,6 +1721,8 @@ public class Messages {
       pigeonResult.setAttachments((List<ReportAttachmentMessage>) attachments);
       Object screenshots = pigeonVar_list.get(9);
       pigeonResult.setScreenshots((List<ReportScreenshotMessage>) screenshots);
+      Object videoIncluded = pigeonVar_list.get(10);
+      pigeonResult.setVideoIncluded((Boolean) videoIncluded);
       return pigeonResult;
     }
   }
@@ -1816,6 +1845,23 @@ public class Messages {
       this.screenshotDisplayIds = setterArg;
     }
 
+    /**
+     * Whether the captured video goes into the report (Android `Report.isVideoIncluded`, iOS
+     * `BugseeExtendedReport.videoIncluded`).
+     */
+    private @NonNull Boolean videoIncluded;
+
+    public @NonNull Boolean getVideoIncluded() {
+      return videoIncluded;
+    }
+
+    public void setVideoIncluded(@NonNull Boolean setterArg) {
+      if (setterArg == null) {
+        throw new IllegalStateException("Nonnull field \"videoIncluded\" is null.");
+      }
+      this.videoIncluded = setterArg;
+    }
+
     /** Constructor is non-public to enforce null safety; use Builder. */
     CreatedReportSnapshotMessage() {}
 
@@ -1824,18 +1870,18 @@ public class Messages {
       if (this == o) { return true; }
       if (o == null || getClass() != o.getClass()) { return false; }
       CreatedReportSnapshotMessage that = (CreatedReportSnapshotMessage) o;
-      return pigeonDeepEquals(reportId, that.reportId) && pigeonDeepEquals(type, that.type) && pigeonDeepEquals(summary, that.summary) && pigeonDeepEquals(reportDescription, that.reportDescription) && pigeonDeepEquals(severity, that.severity) && pigeonDeepEquals(labels, that.labels) && pigeonDeepEquals(attributes, that.attributes) && pigeonDeepEquals(attachmentNames, that.attachmentNames) && pigeonDeepEquals(screenshotDisplayIds, that.screenshotDisplayIds);
+      return pigeonDeepEquals(reportId, that.reportId) && pigeonDeepEquals(type, that.type) && pigeonDeepEquals(summary, that.summary) && pigeonDeepEquals(reportDescription, that.reportDescription) && pigeonDeepEquals(severity, that.severity) && pigeonDeepEquals(labels, that.labels) && pigeonDeepEquals(attributes, that.attributes) && pigeonDeepEquals(attachmentNames, that.attachmentNames) && pigeonDeepEquals(screenshotDisplayIds, that.screenshotDisplayIds) && pigeonDeepEquals(videoIncluded, that.videoIncluded);
     }
 
     @Override
     public int hashCode() {
-      Object[] fields = new Object[] {getClass(), reportId, type, summary, reportDescription, severity, labels, attributes, attachmentNames, screenshotDisplayIds};
+      Object[] fields = new Object[] {getClass(), reportId, type, summary, reportDescription, severity, labels, attributes, attachmentNames, screenshotDisplayIds, videoIncluded};
       return pigeonDeepHashCode(fields);
     }
 
     @Override
     public String toString() {
-      return "CreatedReportSnapshotMessage{" + "reportId=" + reportId + ", " + "type=" + type + ", " + "summary=" + summary + ", " + "reportDescription=" + reportDescription + ", " + "severity=" + severity + ", " + "labels=" + labels + ", " + "attributes=" + attributes + ", " + "attachmentNames=" + attachmentNames + ", " + "screenshotDisplayIds=" + screenshotDisplayIds + "}";
+      return "CreatedReportSnapshotMessage{" + "reportId=" + reportId + ", " + "type=" + type + ", " + "summary=" + summary + ", " + "reportDescription=" + reportDescription + ", " + "severity=" + severity + ", " + "labels=" + labels + ", " + "attributes=" + attributes + ", " + "attachmentNames=" + attachmentNames + ", " + "screenshotDisplayIds=" + screenshotDisplayIds + ", " + "videoIncluded=" + videoIncluded + "}";
     }
 
     public static final class Builder {
@@ -1912,6 +1958,14 @@ public class Messages {
         return this;
       }
 
+      private @Nullable Boolean videoIncluded;
+
+      @CanIgnoreReturnValue
+      public @NonNull Builder setVideoIncluded(@NonNull Boolean setterArg) {
+        this.videoIncluded = setterArg;
+        return this;
+      }
+
       public @NonNull CreatedReportSnapshotMessage build() {
         CreatedReportSnapshotMessage pigeonReturn = new CreatedReportSnapshotMessage();
         pigeonReturn.setReportId(reportId);
@@ -1923,13 +1977,14 @@ public class Messages {
         pigeonReturn.setAttributes(attributes);
         pigeonReturn.setAttachmentNames(attachmentNames);
         pigeonReturn.setScreenshotDisplayIds(screenshotDisplayIds);
+        pigeonReturn.setVideoIncluded(videoIncluded);
         return pigeonReturn;
       }
     }
 
     @NonNull
     ArrayList<Object> toList() {
-      ArrayList<Object> toListResult = new ArrayList<>(9);
+      ArrayList<Object> toListResult = new ArrayList<>(10);
       toListResult.add(reportId);
       toListResult.add(type);
       toListResult.add(summary);
@@ -1939,6 +1994,7 @@ public class Messages {
       toListResult.add(attributes);
       toListResult.add(attachmentNames);
       toListResult.add(screenshotDisplayIds);
+      toListResult.add(videoIncluded);
       return toListResult;
     }
 
@@ -1962,6 +2018,8 @@ public class Messages {
       pigeonResult.setAttachmentNames((List<String>) attachmentNames);
       Object screenshotDisplayIds = pigeonVar_list.get(8);
       pigeonResult.setScreenshotDisplayIds((List<Long>) screenshotDisplayIds);
+      Object videoIncluded = pigeonVar_list.get(9);
+      pigeonResult.setVideoIncluded((Boolean) videoIncluded);
       return pigeonResult;
     }
   }
@@ -2076,6 +2134,17 @@ public class Messages {
       this.removeAttributes = setterArg;
     }
 
+    /** Sets whether the captured video goes into the report when not null. */
+    private @Nullable Boolean videoIncluded;
+
+    public @Nullable Boolean getVideoIncluded() {
+      return videoIncluded;
+    }
+
+    public void setVideoIncluded(@Nullable Boolean setterArg) {
+      this.videoIncluded = setterArg;
+    }
+
     /** Constructor is non-public to enforce null safety; use Builder. */
     CreatedReportPatchMessage() {}
 
@@ -2084,18 +2153,18 @@ public class Messages {
       if (this == o) { return true; }
       if (o == null || getClass() != o.getClass()) { return false; }
       CreatedReportPatchMessage that = (CreatedReportPatchMessage) o;
-      return pigeonDeepEquals(setSummary, that.setSummary) && pigeonDeepEquals(summary, that.summary) && pigeonDeepEquals(setDescription, that.setDescription) && pigeonDeepEquals(reportDescription, that.reportDescription) && pigeonDeepEquals(severity, that.severity) && pigeonDeepEquals(labels, that.labels) && pigeonDeepEquals(clearAttributes, that.clearAttributes) && pigeonDeepEquals(attributes, that.attributes) && pigeonDeepEquals(removeAttributes, that.removeAttributes);
+      return pigeonDeepEquals(setSummary, that.setSummary) && pigeonDeepEquals(summary, that.summary) && pigeonDeepEquals(setDescription, that.setDescription) && pigeonDeepEquals(reportDescription, that.reportDescription) && pigeonDeepEquals(severity, that.severity) && pigeonDeepEquals(labels, that.labels) && pigeonDeepEquals(clearAttributes, that.clearAttributes) && pigeonDeepEquals(attributes, that.attributes) && pigeonDeepEquals(removeAttributes, that.removeAttributes) && pigeonDeepEquals(videoIncluded, that.videoIncluded);
     }
 
     @Override
     public int hashCode() {
-      Object[] fields = new Object[] {getClass(), setSummary, summary, setDescription, reportDescription, severity, labels, clearAttributes, attributes, removeAttributes};
+      Object[] fields = new Object[] {getClass(), setSummary, summary, setDescription, reportDescription, severity, labels, clearAttributes, attributes, removeAttributes, videoIncluded};
       return pigeonDeepHashCode(fields);
     }
 
     @Override
     public String toString() {
-      return "CreatedReportPatchMessage{" + "setSummary=" + setSummary + ", " + "summary=" + summary + ", " + "setDescription=" + setDescription + ", " + "reportDescription=" + reportDescription + ", " + "severity=" + severity + ", " + "labels=" + labels + ", " + "clearAttributes=" + clearAttributes + ", " + "attributes=" + attributes + ", " + "removeAttributes=" + removeAttributes + "}";
+      return "CreatedReportPatchMessage{" + "setSummary=" + setSummary + ", " + "summary=" + summary + ", " + "setDescription=" + setDescription + ", " + "reportDescription=" + reportDescription + ", " + "severity=" + severity + ", " + "labels=" + labels + ", " + "clearAttributes=" + clearAttributes + ", " + "attributes=" + attributes + ", " + "removeAttributes=" + removeAttributes + ", " + "videoIncluded=" + videoIncluded + "}";
     }
 
     public static final class Builder {
@@ -2172,6 +2241,14 @@ public class Messages {
         return this;
       }
 
+      private @Nullable Boolean videoIncluded;
+
+      @CanIgnoreReturnValue
+      public @NonNull Builder setVideoIncluded(@Nullable Boolean setterArg) {
+        this.videoIncluded = setterArg;
+        return this;
+      }
+
       public @NonNull CreatedReportPatchMessage build() {
         CreatedReportPatchMessage pigeonReturn = new CreatedReportPatchMessage();
         pigeonReturn.setSetSummary(setSummary);
@@ -2183,13 +2260,14 @@ public class Messages {
         pigeonReturn.setClearAttributes(clearAttributes);
         pigeonReturn.setAttributes(attributes);
         pigeonReturn.setRemoveAttributes(removeAttributes);
+        pigeonReturn.setVideoIncluded(videoIncluded);
         return pigeonReturn;
       }
     }
 
     @NonNull
     ArrayList<Object> toList() {
-      ArrayList<Object> toListResult = new ArrayList<>(9);
+      ArrayList<Object> toListResult = new ArrayList<>(10);
       toListResult.add(setSummary);
       toListResult.add(summary);
       toListResult.add(setDescription);
@@ -2199,6 +2277,7 @@ public class Messages {
       toListResult.add(clearAttributes);
       toListResult.add(attributes);
       toListResult.add(removeAttributes);
+      toListResult.add(videoIncluded);
       return toListResult;
     }
 
@@ -2222,6 +2301,8 @@ public class Messages {
       pigeonResult.setAttributes((Map<String, Object>) attributes);
       Object removeAttributes = pigeonVar_list.get(8);
       pigeonResult.setRemoveAttributes((List<String>) removeAttributes);
+      Object videoIncluded = pigeonVar_list.get(9);
+      pigeonResult.setVideoIncluded((Boolean) videoIncluded);
       return pigeonResult;
     }
   }
@@ -3333,6 +3414,13 @@ public class Messages {
 
     @NonNull 
     Boolean reportClearAttributes(@NonNull String handle);
+    /**
+     * Android 7.7.0 `Report.setVideoIncluded`, iOS 7.2.0 `videoIncluded`: false leaves the captured
+     * video out of THIS report's bundle (the manifest then says `excluded_by_app`), true puts it back;
+     * the last value set before the report is submitted wins.
+     */
+    @NonNull 
+    Boolean reportSetVideoIncluded(@NonNull String handle, @NonNull Boolean included);
     /** Copies ([move] false) or moves ([move] true) the file at [path] into the report's storage. */
     void reportAddAttachment(@NonNull String handle, @NonNull String path, @NonNull String name, @Nullable String mimeType, @NonNull Boolean move, @NonNull NullableResult<String> result);
     /** Writes [data] (at most `kMaxAttachmentBytes`) into the report's storage. */
@@ -3365,7 +3453,7 @@ public class Messages {
     Boolean createdReportApply(@NonNull String handle, @NonNull CreatedReportPatchMessage patch);
     /**
      * Copies the file at [path] into the report (never moves it). iOS keeps the bytes in memory
-     * until upload and its SDK takes at most 3 files of 3 MiB (see doc/api-surface.md); a refusal
+     * until upload; a report holds at most 5 files of 3 MiB on both SDKs (7.7.0 / 7.2.0, see doc/api-surface.md); a refusal
      * is `limit` / `too-large`.
      */
     void createdReportAddAttachment(@NonNull String handle, @NonNull String path, @NonNull String name, @Nullable String mimeType, @NonNull NullableResult<String> result);
@@ -3472,8 +3560,12 @@ public class Messages {
     Boolean isBlackout();
     /** Opens the SDK's report dialog. A no-op before the SDK is launched. */
     void showReportDialog(@Nullable String summary, @Nullable String description, @Nullable Long severity, @Nullable List<String> labels);
-    /** Creates and uploads a report with no UI. A no-op before the SDK is launched. */
-    void upload(@NonNull String summary, @NonNull String description, @Nullable Long severity, @Nullable List<String> labels);
+    /**
+     * Creates and uploads a report with no UI. A no-op before the SDK is launched. [videoIncluded]
+     * false is the per-call option of Android 7.7.0 (`ReportOptions.VideoIncluded`) and iOS 7.2.0
+     * (`BugseeReportOptionVideoIncluded`): this report is made without the video; true passes no option.
+     */
+    void upload(@NonNull String summary, @NonNull String description, @Nullable Long severity, @Nullable List<String> labels, @NonNull Boolean videoIncluded);
     /**
      * Hands a batch of captured network events to the SDK through the wrapper channel, in order.
      * Returns how many the SDK was handed: native drops the rest without error (the SDK is not
@@ -3517,8 +3609,12 @@ public class Messages {
      * is written by the SDK on the calling thread, which snapshots the capture ring: up to a couple
      * of seconds on the platform thread would be jank or an ANR) and replies when it ran; a full queue
      * answers `false`. iOS answers at once on the platform thread.
+     *
+     * [videoIncluded] false leaves the video out of an ERROR report (the per-call option of Android
+     * 7.7.0 and iOS 7.2.0); a crash report ([handled] false) ignores it on both SDKs, so native does not
+     * pass it there. True passes no option.
      */
-    void logException(@NonNull String payload, @NonNull Boolean handled, @Nullable String domain, @NonNull Result<Boolean> result);
+    void logException(@NonNull String payload, @NonNull Boolean handled, @Nullable String domain, @NonNull Boolean videoIncluded, @NonNull Result<Boolean> result);
 
     /** The codec used by BugseeBridgeHostApi. */
     static @NonNull MessageCodec<Object> getCodec() {
@@ -3940,6 +4036,30 @@ public class Messages {
                 String handleArg = (String) args.get(0);
                 try {
                   Boolean output = api.reportClearAttributes(handleArg);
+                  wrapped.add(0, output);
+                }
+ catch (Throwable exception) {
+                  wrapped = wrapError(exception);
+                }
+                reply.reply(wrapped);
+              });
+        } else {
+          channel.setMessageHandler(null);
+        }
+      }
+      {
+        BasicMessageChannel<Object> channel =
+            new BasicMessageChannel<>(
+                binaryMessenger, "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.reportSetVideoIncluded" + messageChannelSuffix, getCodec());
+        if (api != null) {
+          channel.setMessageHandler(
+              (message, reply) -> {
+                ArrayList<Object> wrapped = new ArrayList<>();
+                ArrayList<Object> args = (ArrayList<Object>) message;
+                String handleArg = (String) args.get(0);
+                Boolean includedArg = (Boolean) args.get(1);
+                try {
+                  Boolean output = api.reportSetVideoIncluded(handleArg, includedArg);
                   wrapped.add(0, output);
                 }
  catch (Throwable exception) {
@@ -4861,8 +4981,9 @@ public class Messages {
                 String descriptionArg = (String) args.get(1);
                 Long severityArg = (Long) args.get(2);
                 List<String> labelsArg = (List<String>) args.get(3);
+                Boolean videoIncludedArg = (Boolean) args.get(4);
                 try {
-                  api.upload(summaryArg, descriptionArg, severityArg, labelsArg);
+                  api.upload(summaryArg, descriptionArg, severityArg, labelsArg, videoIncludedArg);
                   wrapped.add(0, null);
                 }
  catch (Throwable exception) {
@@ -4932,6 +5053,7 @@ public class Messages {
                 String payloadArg = (String) args.get(0);
                 Boolean handledArg = (Boolean) args.get(1);
                 String domainArg = (String) args.get(2);
+                Boolean videoIncludedArg = (Boolean) args.get(3);
                 Result<Boolean> resultCallback =
                     new Result<Boolean>() {
                       public void success(Boolean result) {
@@ -4945,7 +5067,7 @@ public class Messages {
                       }
                     };
 
-                api.logException(payloadArg, handledArg, domainArg, resultCallback);
+                api.logException(payloadArg, handledArg, domainArg, videoIncludedArg, resultCallback);
               });
         } else {
           channel.setMessageHandler(null);

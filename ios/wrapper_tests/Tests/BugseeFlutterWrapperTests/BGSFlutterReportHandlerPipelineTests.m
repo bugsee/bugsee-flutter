@@ -103,7 +103,7 @@
   [_pipeline dispatchPhase:phase
                     report:_report
              isTerminating:terminating
-              onMainThread:main
+              completionAwaited:main
                 completion:^{
                   @synchronized(self) {
                     self->_completions++;
@@ -208,27 +208,27 @@
   [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                     report:nil
              isTerminating:NO
-              onMainThread:YES
+              completionAwaited:YES
                 completion:^{
                   n++;
                 }];
   XCTAssertEqual(n, 1u);
-  [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore report:_report isTerminating:NO onMainThread:YES completion:nil];
-  [_pipeline dispatchPhase:BGSFlutterReportPhaseAfter report:_report isTerminating:YES onMainThread:NO completion:nil];
+  [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore report:_report isTerminating:NO completionAwaited:YES completion:nil];
+  [_pipeline dispatchPhase:BGSFlutterReportPhaseAfter report:_report isTerminating:YES completionAwaited:NO completion:nil];
 }
 
 - (void)testAThrowingSdkCompletionNeverEscapes {
   [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                     report:_report
              isTerminating:YES
-              onMainThread:YES
+              completionAwaited:YES
                 completion:^{
                   [NSException raise:NSInternalInconsistencyException format:@"sdk fault"];
                 }];
   [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                     report:_report
              isTerminating:NO
-              onMainThread:YES
+              completionAwaited:YES
                 completion:^{
                   [NSException raise:NSInternalInconsistencyException format:@"sdk fault"];
                 }];
@@ -292,7 +292,7 @@
 }
 
 - (void)testTheRecoveryDeadlineIsInsideTheSdksBoundedCap {
-  // Off the main thread: the SDK waits 3 s for the handler to return and does not wait for the
+  // Completion not awaited (recovery): the SDK waits 3 s for the handler to return and does not wait for the
   // completion; a late completion re-persists the report. Ours is inside the cap.
   [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:NO];
   XCTAssertEqual(_tasks.firstObject.delayMs, 2000);
@@ -358,7 +358,7 @@
   int64_t clock = 0;
   id owner = nil;
   BGSFlutterReportHandlerPipeline *p = [self pipelineWithClock:&clock owner:&owner];
-  [p dispatchPhase:BGSFlutterReportPhaseBefore report:_report isTerminating:NO onMainThread:YES completion:^{ self->_completions++; }];
+  [p dispatchPhase:BGSFlutterReportPhaseBefore report:_report isTerminating:NO completionAwaited:YES completion:^{ self->_completions++; }];
   clock = 7000;  // main was busy for 7 s
   [self drainPlatform];
   XCTAssertEqual(_requests.count, 1u);
@@ -370,7 +370,7 @@
   int64_t clock = 0;
   id owner = nil;
   BGSFlutterReportHandlerPipeline *p = [self pipelineWithClock:&clock owner:&owner];
-  [p dispatchPhase:BGSFlutterReportPhaseBefore report:_report isTerminating:NO onMainThread:YES completion:^{ self->_completions++; }];
+  [p dispatchPhase:BGSFlutterReportPhaseBefore report:_report isTerminating:NO completionAwaited:YES completion:^{ self->_completions++; }];
   clock = 20000;
   [self drainPlatform];
   XCTAssertEqual(_completions, 1u, @"completed, not delivered");
@@ -479,7 +479,7 @@
     [p dispatchPhase:BGSFlutterReportPhaseBefore
               report:report
        isTerminating:NO
-        onMainThread:YES
+        completionAwaited:YES
           completion:^{
             @synchronized(lock) {
               completed++;
@@ -604,8 +604,9 @@
 
 #pragma mark - threads: the deadlock this design exists to avoid
 
-/// The live path calls the handler ON THE MAIN THREAD, and Dart's reply is delivered by the main
-/// thread. A dispatch that waited for the reply would block the very thread that must deliver it.
+/// Dart's reply is delivered by the main thread, and the SDK calls the handler on the main thread up to
+/// 7.1.0 (a serial background queue since 7.2.0: the wrapper still must not wait, or it holds every
+/// report's handlers). A dispatch that waited for the reply would block the very thread that must deliver it.
 /// Here the dispatch runs on main (XCTest's own thread) with the real main-queue hop: it must
 /// return before the completion has run, and the reply, queued on main behind it, must then
 /// complete it. A blocking implementation never comes back from the dispatch.
@@ -636,7 +637,7 @@
   [pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                    report:_report
             isTerminating:NO
-             onMainThread:[NSThread isMainThread]
+             completionAwaited:[NSThread isMainThread]
                completion:^{
                  completions++;
                  [completed fulfill];
@@ -677,7 +678,7 @@
     [pipeline dispatchPhase:BGSFlutterReportPhaseAfter
                      report:self->_report
               isTerminating:NO
-               onMainThread:NO
+               completionAwaited:NO
                  completion:^{
                    @synchronized(lock) {
                      completions++;
@@ -726,7 +727,7 @@
     [pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                      report:_report
               isTerminating:NO
-               onMainThread:YES
+               completionAwaited:YES
                  completion:^{
                    @synchronized(lock) {
                      ran++;

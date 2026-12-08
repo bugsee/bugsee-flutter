@@ -12,13 +12,12 @@ import '../launch.dart';
 /// (`BGSFlutterReportOps`).
 const int maxAttachmentBytes = 1024 * 1024;
 
-/// The soft limit of ONE attached file: 20 MiB. Neither SDK limits a file on this path, but a copy is
-/// synchronous I/O in front of every other queued operation and the SDK's handler timer does not wait
-/// for it (Android 7.4.2 can register an add that finished after processing was scheduled: the plugin
-/// undoes it, but a copy that long is the cause). `config.max-data-size` (default 150 on both; iOS up to
-/// 7.0.0-beta7: 50) bounds everything a report may hold. A bigger file is [ReportAttachmentFailure.tooLarge].
+/// The most bytes ONE attached file may have: 3 MiB, the SDKs' own limit since Android 7.7.0 and iOS 7.2.0
+/// (`IssueReport.MAX_ATTACHMENT_BYTES`, `BGSReportMaxAttachmentBytes`; before, neither limited a file on
+/// this path and the plugin's soft limit was 20 MiB). The SDK refuses a bigger file whole and says only
+/// that it did, so the plugin checks first. A bigger file is [ReportAttachmentFailure.tooLarge].
 /// Repeated in Java (`ReportOps.MAX_ATTACHMENT_FILE_BYTES`) and Objective-C.
-const int maxAttachmentFileBytes = 20 * 1024 * 1024;
+const int maxAttachmentFileBytes = 3 * 1024 * 1024;
 
 /// The longest `name`, in UTF-16 units.
 const int maxAttachmentNameLength = 255;
@@ -80,12 +79,11 @@ enum ReportAttachmentFailure {
   /// private directory).
   unreadable,
 
-  /// The data is over [maxAttachmentBytes], a file is over [maxAttachmentFileBytes], or an iOS
-  /// created-report attachment is over 3 MiB.
+  /// The data is over [maxAttachmentBytes] or a file is over [maxAttachmentFileBytes] (3 MiB).
   tooLarge,
 
-  /// The report holds as many attachments as it may (Android and iOS handler reports: 1000; iOS
-  /// created reports: 3).
+  /// The report holds as many attachments as it may: 5, however they were added (the SDKs' limit
+  /// since Android 7.7.0 and iOS 7.2.0, for handler reports and created reports alike).
   limitReached,
 
   /// The SDK declined: the report no longer accepts attachments (its processing was scheduled),

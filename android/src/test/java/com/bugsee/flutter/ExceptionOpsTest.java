@@ -30,6 +30,7 @@ public class ExceptionOpsTest {
         Throwable thrown;
         String domain;
         int skipFrames = -1;
+        boolean videoIncluded = true;
         Map<String, Object> options;
 
         @Override
@@ -38,11 +39,12 @@ public class ExceptionOpsTest {
         }
 
         @Override
-        public void logException(Throwable throwable, String domain, int skipFrames) {
+        public void logException(Throwable throwable, String domain, int skipFrames, boolean videoIncluded) {
             calls.add("logException");
             this.thrown = throwable;
             this.domain = domain;
             this.skipFrames = skipFrames;
+            this.videoIncluded = videoIncluded;
             if (throwsOn != null) {
                 throw throwsOn;
             }
@@ -62,7 +64,7 @@ public class ExceptionOpsTest {
     private static FacadeOps.Failure failure(final FakeSdk sdk, final String payload, final boolean handled,
             final String domain) {
         try {
-            ExceptionOps.log(sdk, payload, handled, domain);
+            ExceptionOps.log(sdk, payload, handled, domain, true);
         } catch (final FacadeOps.Failure f) {
             return f;
         }
@@ -73,7 +75,7 @@ public class ExceptionOpsTest {
     @Test
     public void handledGoesToLogExceptionWithTheDocumentAsTheCarriersMessage() throws Exception {
         final FakeSdk sdk = new FakeSdk();
-        assertTrue(ExceptionOps.log(sdk, DOC, true, "checkout"));
+        assertTrue(ExceptionOps.log(sdk, DOC, true, "checkout", true));
         assertEquals(Collections.singletonList("logException"), sdk.calls);
         // The backend routes on the class NAME and reads the JSON out of the message.
         assertEquals("com.bugsee.flutter.FlutterManagedException", sdk.thrown.getClass().getName());
@@ -84,9 +86,20 @@ public class ExceptionOpsTest {
     }
 
     @Test
+    public void handledPassesTheVideoFlagAndAnUnhandledOneNeverDoes() throws Exception {
+        final FakeSdk sdk = new FakeSdk();
+        assertTrue(ExceptionOps.log(sdk, DOC, true, "checkout", false));
+        assertFalse(sdk.videoIncluded);
+        assertEquals("checkout", sdk.domain);
+        final FakeSdk crash = new FakeSdk();
+        assertTrue(ExceptionOps.log(crash, DOC, false, null, false));
+        assertNull("a crash report ignores it, as the SDK does", crash.options);
+    }
+
+    @Test
     public void unhandledGoesToLogUnhandledExceptionAndNeverToLogException() throws Exception {
         final FakeSdk sdk = new FakeSdk();
-        assertTrue(ExceptionOps.log(sdk, DOC, false, null));
+        assertTrue(ExceptionOps.log(sdk, DOC, false, null, true));
         assertEquals(Collections.singletonList("logUnhandledException"), sdk.calls);
         assertEquals(DOC, sdk.thrown.getMessage());
         assertNull(sdk.options);
@@ -95,7 +108,7 @@ public class ExceptionOpsTest {
     @Test
     public void unhandledCarriesTheDomainInTheOptionsMap() throws Exception {
         final FakeSdk sdk = new FakeSdk();
-        ExceptionOps.log(sdk, DOC, false, "checkout");
+        ExceptionOps.log(sdk, DOC, false, "checkout", true);
         assertEquals(1, sdk.options.size());
         assertEquals("checkout", sdk.options.get("domain"));
     }
@@ -104,8 +117,8 @@ public class ExceptionOpsTest {
     public void notLaunchedIsNotHandedToTheSdkAndTheAnswerSaysSo() throws Exception {
         final FakeSdk sdk = new FakeSdk();
         sdk.running = false;
-        assertFalse(ExceptionOps.log(sdk, DOC, true, null));
-        assertFalse(ExceptionOps.log(sdk, DOC, false, null));
+        assertFalse(ExceptionOps.log(sdk, DOC, true, null, true));
+        assertFalse(ExceptionOps.log(sdk, DOC, false, null, true));
         assertTrue(sdk.calls.isEmpty());
     }
 
@@ -124,7 +137,7 @@ public class ExceptionOpsTest {
         for (int i = 0; i < ExceptionOps.MAX_PAYLOAD_LENGTH; i++) {
             atLimit.append('a');
         }
-        assertTrue(ExceptionOps.log(sdk, atLimit.toString(), true, null));
+        assertTrue(ExceptionOps.log(sdk, atLimit.toString(), true, null, true));
         assertEquals(FacadeOps.INVALID_ARGUMENT, failure(sdk, atLimit + "a", true, null).code);
         assertEquals(1, sdk.calls.size());
     }
@@ -140,7 +153,7 @@ public class ExceptionOpsTest {
         assertEquals(FacadeOps.INVALID_ARGUMENT, failure(sdk, DOC, false, longDomain.toString()).code);
         assertTrue(sdk.calls.isEmpty());
         longDomain.setLength(ExceptionOps.MAX_DOMAIN_LENGTH);
-        assertTrue(ExceptionOps.log(sdk, DOC, true, longDomain.toString()));
+        assertTrue(ExceptionOps.log(sdk, DOC, true, longDomain.toString(), true));
     }
 
     @Test
@@ -158,7 +171,7 @@ public class ExceptionOpsTest {
     public void unicodeAndLargeStackDocumentsPassUntouched() throws Exception {
         final FakeSdk sdk = new FakeSdk();
         final String doc = "{\"reason\":\"café 😀 \u0000 line\\nbreak\"}";
-        ExceptionOps.log(sdk, doc, true, null);
+        ExceptionOps.log(sdk, doc, true, null, true);
         assertEquals(doc, sdk.thrown.getMessage());
     }
 }

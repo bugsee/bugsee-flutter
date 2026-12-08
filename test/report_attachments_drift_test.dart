@@ -143,15 +143,18 @@ void main() {
         contains('BGSFlutterMaxAttachmentBytes = 1024 * 1024;'),
       );
 
-      expect(maxAttachmentFileBytes, 20 * 1024 * 1024);
+      // The SDKs' own limit of one attachment (extracted from source into the fixture), not a number of ours.
+      expect(maxAttachmentFileBytes, androidLimits['maxBytesPerAttachment']);
+      expect(maxAttachmentFileBytes, iosLimits['maxBytesPerAttachment']);
+      expect(maxAttachmentFileBytes, 3 * 1024 * 1024);
       expect(
         javaOps,
-        contains('MAX_ATTACHMENT_FILE_BYTES = 20L * 1024L * 1024L;'),
+        contains('MAX_ATTACHMENT_FILE_BYTES = 3L * 1024L * 1024L;'),
       );
       expect(
         objcFiles,
         contains(
-          'BGSFlutterMaxAttachmentFileBytes = 20ULL * 1024ULL * 1024ULL;',
+          'BGSFlutterMaxAttachmentFileBytes = 3ULL * 1024ULL * 1024ULL;',
         ),
       );
 
@@ -252,7 +255,7 @@ void main() {
     });
 
     test('the SDKs\' own attachment caps are the fixture\'s (extracted from source)', () {
-      expect(androidLimits['maxPerReport'], 1000);
+      expect(androidLimits['maxPerReport'], 5);
       expect(
         javaOps,
         contains('MAX_REPORT_ATTACHMENTS = ${androidLimits['maxPerReport']};'),
@@ -267,7 +270,7 @@ void main() {
       expect(
         objcCreated,
         contains(
-          'BGSFlutterCreatedReportMaxAttachments = ${iosLimits['legacyCreatedReportMaxCount']};',
+          'BGSFlutterCreatedReportMaxAttachments = ${iosLimits['maxPerReport']};',
         ),
       );
       expect(
@@ -276,15 +279,19 @@ void main() {
           'BGSFlutterCreatedReportMaxAttachmentBytes = 3u * 1024u * 1024u;',
         ),
       );
-      expect(iosLimits['legacyCreatedReportMaxBytes'], 3 * 1024 * 1024);
+      expect(iosLimits['maxBytesPerAttachment'], 3 * 1024 * 1024);
     });
 
-    test('the plugin cap of a bytes attachment stays under both SDKs\' legacy limit', () {
-      // A bytes attachment is capped below what the legacy iOS created report takes, so one cap is
+    test('the plugin cap of a bytes attachment stays under both SDKs\' limit of one attachment', () {
+      // A bytes attachment is capped below what a report takes, so one cap is
       // never the reason a created report refuses what a handler report took.
       expect(
         maxAttachmentBytes,
-        lessThan(iosLimits['legacyCreatedReportMaxBytes']! as int),
+        lessThan(iosLimits['maxBytesPerAttachment']! as int),
+      );
+      expect(
+        maxAttachmentBytes,
+        lessThan(androidLimits['maxBytesPerAttachment']! as int),
       );
     });
   });

@@ -150,8 +150,9 @@ static NSString *BGSFlutterStringOr(id value, NSString *fallback) {
   return [_secureRectangles pullForDisplay:display];
 }
 
-// Report handlers (workbook Part 7): see BGSFlutterReportHandlerPipeline. On the live path the
-// SDK calls these ON THE MAIN THREAD, on recovery on a worker, so nothing here may block, and the
+// Report handlers (workbook Part 7): see BGSFlutterReportHandlerPipeline. Since 7.2.0 the SDK calls these on
+// a serial background queue of its own on the live path (the main thread before), on recovery on a worker;
+// `+[Bugsee reportHandlerCompletionAwaited]` tells the two apart. Nothing here may block, and the
 // SDK's completion runs exactly once whatever happens. The pipeline is process-wide, not part of
 // this replaceable object.
 - (void)onBeforeReportCreated:(id<BGSReportContract>)report
@@ -160,7 +161,7 @@ static NSString *BGSFlutterStringOr(id value, NSString *fallback) {
   [_reports dispatchPhase:BGSFlutterReportPhaseBefore
                    report:report
             isTerminating:isTerminating
-             onMainThread:[NSThread isMainThread]
+             completionAwaited:Bugsee.reportHandlerCompletionAwaited
                completion:completion];
 }
 
@@ -170,7 +171,7 @@ static NSString *BGSFlutterStringOr(id value, NSString *fallback) {
   [_reports dispatchPhase:BGSFlutterReportPhaseAfter
                    report:report
             isTerminating:isTerminating
-             onMainThread:[NSThread isMainThread]
+             completionAwaited:Bugsee.reportHandlerCompletionAwaited
                completion:completion];
 }
 

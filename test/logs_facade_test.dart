@@ -71,6 +71,7 @@ class FakeHost extends BugseeBridgeHostApi {
     String description,
     int? severity,
     List<String>? labels,
+    bool videoIncluded,
   ) async => calls.add('upload');
 
   @override
@@ -86,6 +87,7 @@ class FakeHost extends BugseeBridgeHostApi {
     String payload,
     bool handled,
     String? domain,
+    bool videoIncluded,
   ) async {
     calls.add('exception');
     return true;

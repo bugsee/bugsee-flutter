@@ -69,6 +69,23 @@
   XCTAssertEqualObjects(_report.reportDescription, @"old d");
 }
 
+- (void)testVideoIncludedIsPatchedAndReadAndAnAbsentOneLeavesIt {
+  XCTAssertTrue([BGSFlutterCreatedReportOps readReport:_report].videoIncluded);
+  BGSFlutterCreatedReportPatch *p = [BGSFlutterCreatedReportPatch new];
+  p.videoIncluded = @NO;
+  XCTAssertNil([BGSFlutterCreatedReportOps applyPatch:p toReport:_report]);
+  XCTAssertFalse(_report.videoIncluded);
+  XCTAssertFalse([BGSFlutterCreatedReportOps readReport:_report].videoIncluded);
+  p = [BGSFlutterCreatedReportPatch new];
+  p.severity = @2;
+  XCTAssertNil([BGSFlutterCreatedReportOps applyPatch:p toReport:_report]);
+  XCTAssertFalse(_report.videoIncluded, @"a patch without the field leaves it");
+  p = [BGSFlutterCreatedReportPatch new];
+  p.videoIncluded = @YES;
+  XCTAssertNil([BGSFlutterCreatedReportOps applyPatch:p toReport:_report]);
+  XCTAssertTrue(_report.videoIncluded);
+}
+
 - (void)testSeverityByValueAndLabelsReplaced {
   _report.labels = @[ @"old" ];
   BGSFlutterCreatedReportPatch *p = [BGSFlutterCreatedReportPatch new];
@@ -134,8 +151,8 @@
   XCTAssertTrue([NSFileManager.defaultManager fileExistsAtPath:path]);
 }
 
-- (void)testTheThreeAttachmentLimitIsNamedNotSilentlyDropped {
-  for (int i = 0; i < 3; i++) {
+- (void)testTheFiveAttachmentLimitIsNamedNotSilentlyDropped {
+  for (int i = 0; i < 5; i++) {
     NSString *name = [NSString stringWithFormat:@"n%d", i];
     BGSFlutterFileOutcome *outcome = [BGSFlutterCreatedReportOps addData:[NSData dataWithBytes:"x" length:1]
                                                                     name:name
@@ -143,12 +160,12 @@
                                                                 onReport:_report];
     XCTAssertNil(outcome.code);
   }
-  XCTAssertEqualObjects([BGSFlutterCreatedReportOps addData:[NSData dataWithBytes:"x" length:1] name:@"4th" mimeType:nil onReport:_report].code,
+  XCTAssertEqualObjects([BGSFlutterCreatedReportOps addData:[NSData dataWithBytes:"x" length:1] name:@"6th" mimeType:nil onReport:_report].code,
                         BGSFlutterFileLimit);
-  XCTAssertEqualObjects([BGSFlutterCreatedReportOps addFileAtPath:[self fileOfSize:1 named:@"f"] name:@"4th" mimeType:nil onReport:_report].code,
+  XCTAssertEqualObjects([BGSFlutterCreatedReportOps addFileAtPath:[self fileOfSize:1 named:@"f"] name:@"6th" mimeType:nil onReport:_report].code,
                         BGSFlutterFileLimit);
-  XCTAssertEqual(_report.attachments.count, 3u);
-  XCTAssertEqual(BGSFlutterCreatedReportMaxAttachments, 3u);
+  XCTAssertEqual(_report.attachments.count, 5u);
+  XCTAssertEqual(BGSFlutterCreatedReportMaxAttachments, 5u, @"BGSReportMaxAttachments since 7.2.0 (3 before)");
 }
 
 - (void)testTheThreeMebibyteLimitIsNamedAndEmptyIsRefused {

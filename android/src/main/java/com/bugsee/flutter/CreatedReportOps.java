@@ -35,6 +35,7 @@ final class CreatedReportOps {
         @NonNull Map<String, Object> attributes = new LinkedHashMap<>();
         @NonNull List<String> attachmentNames = new ArrayList<>();
         @NonNull List<Integer> screenshotDisplayIds = new ArrayList<>();
+        boolean videoIncluded = true;
     }
 
     /** The edits of one {@code createdReportApply}; a {@code set*} flag makes a null a clear. */
@@ -48,6 +49,8 @@ final class CreatedReportOps {
         boolean clearAttributes;
         @Nullable Map<?, ?> attributes;
         @Nullable List<?> removeAttributes;
+        /** Null leaves it; else {@code Report.setVideoIncluded}. */
+        @Nullable Boolean videoIncluded;
     }
 
     @NonNull
@@ -69,6 +72,7 @@ final class CreatedReportOps {
         for (final int[] shot : full.screenshots) {
             s.screenshotDisplayIds.add(shot[0]);
         }
+        s.videoIncluded = full.videoIncluded;
         return s;
     }
 
@@ -125,6 +129,9 @@ final class CreatedReportOps {
         }
         for (final String name : removals) {
             report.removeAttribute(name);
+        }
+        if (patch.videoIncluded != null) {
+            report.setVideoIncluded(patch.videoIncluded);
         }
     }
 

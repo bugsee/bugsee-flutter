@@ -35,8 +35,12 @@ final class ExceptionOps {
         /** Whether the SDK is Launching or Launched (Android's gate is Starting or Running). */
         boolean isLaunchedOrLaunching();
 
-        /** {@code Bugsee.logException(Throwable, String domain, int skipFrames)}: an error report. */
-        void logException(@NonNull Throwable throwable, @Nullable String domain, int skipFrames);
+        /**
+         * {@code Bugsee.logException(Throwable, String domain, int skipFrames)}, or with
+         * {@code videoIncluded == false} {@code Bugsee.logException(Throwable, Map options)} (7.7.0): an error report.
+         */
+        void logException(
+                @NonNull Throwable throwable, @Nullable String domain, int skipFrames, boolean videoIncluded);
 
         /** {@code Bugsee.logUnhandledException(Throwable, Map)}: a crash report, the app lives on. */
         void logUnhandledException(@NonNull Throwable throwable, @Nullable Map<String, Object> options);
@@ -52,7 +56,8 @@ final class ExceptionOps {
             @NonNull final Sdk sdk,
             @Nullable final String payload,
             final boolean handled,
-            @Nullable final String domain
+            @Nullable final String domain,
+            final boolean videoIncluded
     ) throws FacadeOps.Failure {
         if (payload == null || payload.isEmpty()) {
             throw new FacadeOps.Failure(FacadeOps.INVALID_ARGUMENT, "an exception needs its document");
@@ -73,8 +78,9 @@ final class ExceptionOps {
             final Throwable carrier = new FlutterManagedException(payload);
             if (handled) {
                 // skipFrames 0: the Java stack is the carrier's, not the app's; Dart frames are in the document.
-                sdk.logException(carrier, domain, 0);
+                sdk.logException(carrier, domain, 0, videoIncluded);
             } else {
+                // A crash report ignores videoIncluded in the SDK too: not passed.
                 Map<String, Object> options = null;
                 if (domain != null) {
                     options = new HashMap<>(2);

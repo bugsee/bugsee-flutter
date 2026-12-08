@@ -182,7 +182,7 @@ public class ReportOpsFilesTest {
     }
 
     @Test
-    public void aFileOverTheSoftLimitIsTooLargeAndTheSourceStays() throws Exception {
+    public void aFileOverTheSdksSizeLimitIsTooLargeAndTheSourceStays() throws Exception {
         final File big = tmp.newFile("big.bin");
         try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(big, "rw")) {
             f.setLength(ReportOps.MAX_ATTACHMENT_FILE_BYTES + 1);
@@ -316,7 +316,8 @@ public class ReportOpsFilesTest {
 
     @Test
     public void theLimitIsTheSdksOwn() {
-        assertEquals(1000, ReportOps.MAX_REPORT_ATTACHMENTS);
+        assertEquals(5, ReportOps.MAX_REPORT_ATTACHMENTS);
+        assertEquals(3L * 1024L * 1024L, ReportOps.MAX_ATTACHMENT_FILE_BYTES);
     }
 
     // ---- bytes ---------------------------------------------------------------------------------------

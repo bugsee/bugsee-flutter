@@ -39,7 +39,7 @@ flowchart TB
     iwrap --> istores
   end
 
-  sdk["Native Bugsee SDK<br/>Android 7.6.0 / iOS 7.1.0"]
+  sdk["Native Bugsee SDK<br/>Android 7.7.0 / iOS 7.2.0"]
 
   app --> facade
   bridge <--> aplug
@@ -91,8 +91,8 @@ The same applies to created reports and report-handler state.
 
 ### Threads
 
-* **No native wait for Dart on the platform thread.** iOS calls a report handler on the main thread and Dart's reply needs it, so a wait is
-  a deadlock. The report-handler pipeline never waits (the SDK has its own timer), completes the SDK's callback exactly once, and a
+* **No native wait for Dart on the platform thread.** Dart's reply is delivered by the main thread, and iOS calls a report handler on one serial background queue for every
+  report (7.2.0; on the main thread up to 7.1.0, where a wait was a deadlock), so a wait holds every other report's handlers. The report-handler pipeline never waits (the SDK has its own timer), completes the SDK's callback exactly once, and a
   drift guard greps the report path for blocking primitives. `isTerminating` never reaches Dart.
 * **The `vh` answer is synchronous.** The SDK asks for the view hierarchy on the main thread with a 500 ms budget (iOS does not ask the wrapper at all for a snapshot made on the main thread), so the wrapper answers
   from a native snapshot cache that Dart keeps current; it never waits for Dart.

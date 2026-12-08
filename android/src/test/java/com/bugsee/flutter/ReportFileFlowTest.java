@@ -660,8 +660,9 @@ public class ReportFileFlowTest {
         assertEquals(ReportFileFlow.CREATED_OPS_LIMIT + 1, createdWorker.tasks.size());
         assertTrue(sdk.uploaded.isEmpty());
         createdWorker.drain();
-        assertEquals("every add landed before the SDK was handed the report",
-                ReportFileFlow.CREATED_OPS_LIMIT, createdState.adds.size());
+        // The SDK holds 5 attachments (7.7.0): the wrapper answers `limit` to the rest without asking it.
+        assertEquals("every add the report could hold landed before the SDK was handed the report",
+                ReportOps.MAX_REPORT_ATTACHMENTS, createdState.adds.size());
         assertEquals(1, sdk.uploaded.size());
         main.drain();
         assertEquals(ReportFileFlow.CREATED_OPS_LIMIT, accepted.got.size());
@@ -676,6 +677,8 @@ public class ReportFileFlowTest {
             }
             createdWorker.drain();
             main.drain();
+            // The report's own 5-attachment limit is not the budget under test: empty it.
+            createdState.attachments.clear();
         }
         final Replies<String> again = new Replies<>();
         flow.createdAddBytes(handle, new byte[] {1}, "still fine", null, again);

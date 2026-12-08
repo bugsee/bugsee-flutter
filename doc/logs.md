@@ -177,7 +177,7 @@ What follows for privacy:
 |---|---|---|
 | `captureLogs` (`capture.logs`) | on | off: nothing is captured or sent (both SDKs drop channel lines; the app's `Bugsee.log` is not gated) |
 | `captureLogsLevel` (`capture.logs.level`) | verbose | lines more verbose than it are not sent (Dart applies it on both; Android's provider would not) |
-| `captureLogsAllSources` (Android) | off | the SDK's own logcat capture; not this capture |
+| `capture.logs.allsources` (Android, deprecated and without effect since 7.7.0: the reader always runs one `logcat` child over the default buffers) | off | no typed field (the generator leaves a deprecated option out); the raw key is still accepted in `custom` |
 
 The policy is read from the SDK (`getLaunchOptions`) when installed and after every launch, stop and status change. A stop takes
 effect at once (before the options are read again); a failure to read leaves nothing accepted.

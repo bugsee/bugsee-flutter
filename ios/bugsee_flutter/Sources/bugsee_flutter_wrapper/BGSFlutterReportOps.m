@@ -67,6 +67,8 @@ static BOOL IsBoolean(NSNumber *number) {
   }];
   s.attributes = attributes;
   [self readFilesOf:report into:s];
+  // `@optional` since 7.2.0: the SDK reads it as YES when the report has no getter.
+  s.videoIncluded = [report respondsToSelector:@selector(videoIncluded)] ? report.videoIncluded : YES;
   return s;
 }
 
@@ -114,6 +116,14 @@ static BOOL IsBoolean(NSNumber *number) {
 
 + (void)clearAttributesOnReport:(id<BGSReportContract>)report {
   [report clearAllAttributes];
+}
+
++ (BOOL)setVideoIncluded:(BOOL)included onReport:(id<BGSReportContract>)report {
+  if (![report respondsToSelector:@selector(setVideoIncluded:)]) {
+    return NO;
+  }
+  report.videoIncluded = included;
+  return YES;
 }
 
 + (BOOL)setSeverity:(int64_t)wire onReport:(id<BGSReportContract>)report error:(NSError **)error {

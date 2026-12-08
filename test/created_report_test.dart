@@ -101,6 +101,7 @@ void main() {
         attributes: {},
         attachmentNames: [],
         screenshotDisplayIds: [],
+        videoIncluded: true,
       );
       final report = await Bugsee.createReport();
       expect(report!.reportId, isNull);
@@ -258,6 +259,7 @@ void main() {
         attributes: {'a': 1},
         attachmentNames: ['x.txt'],
         screenshotDisplayIds: [0],
+        videoIncluded: false,
       );
       final s = await report.read();
       expect(s.reportId, 'r');
@@ -265,7 +267,16 @@ void main() {
       expect(s.labels, ['l']);
       expect(s.attachmentNames, ['x.txt']);
       expect(s.screenshotDisplayIds, [0]);
+      expect(s.videoIncluded, isFalse);
       expect(() => s.labels.add('x'), throwsUnsupportedError);
+    });
+
+    test('setVideoIncluded is one patch that carries only the flag', () async {
+      final report = (await Bugsee.createReport())!;
+      await report.setVideoIncluded(false);
+      expect(callsOf('createdReportApply'), [
+        'createdReportApply(cr-1, summary=-, description=-, severity=null, labels=null, clear=false, attributes=null, remove=null, video=false)',
+      ]);
     });
 
     test(

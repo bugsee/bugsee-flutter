@@ -675,6 +675,9 @@ struct ReportSnapshotMessage: Hashable, CustomStringConvertible {
   var attachments: [ReportAttachmentMessage]
   /// The displays that hold a screenshot, ascending by display id.
   var screenshots: [ReportScreenshotMessage]
+  /// Whether the captured video goes into the bundle (Android 7.7.0 `Report.isVideoIncluded`, iOS
+  /// 7.2.0 `BGSReportContract.videoIncluded`, an optional member there). True when the SDK has none.
+  var videoIncluded: Bool
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -689,6 +692,7 @@ struct ReportSnapshotMessage: Hashable, CustomStringConvertible {
     let attributes = pigeonVar_list[7] as! [String: Any]
     let attachments = pigeonVar_list[8] as! [ReportAttachmentMessage]
     let screenshots = pigeonVar_list[9] as! [ReportScreenshotMessage]
+    let videoIncluded = pigeonVar_list[10] as! Bool
 
     return ReportSnapshotMessage(
       id: id,
@@ -700,7 +704,8 @@ struct ReportSnapshotMessage: Hashable, CustomStringConvertible {
       labels: labels,
       attributes: attributes,
       attachments: attachments,
-      screenshots: screenshots
+      screenshots: screenshots,
+      videoIncluded: videoIncluded
     )
   }
   func toList() -> [Any?] {
@@ -715,13 +720,14 @@ struct ReportSnapshotMessage: Hashable, CustomStringConvertible {
       attributes,
       attachments,
       screenshots,
+      videoIncluded,
     ]
   }
   static func == (lhs: ReportSnapshotMessage, rhs: ReportSnapshotMessage) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.id, rhs.id) && MessagesPigeonInternal.deepEquals(lhs.type, rhs.type) && MessagesPigeonInternal.deepEquals(lhs.summary, rhs.summary) && MessagesPigeonInternal.deepEquals(lhs.reportDescription, rhs.reportDescription) && MessagesPigeonInternal.deepEquals(lhs.email, rhs.email) && MessagesPigeonInternal.deepEquals(lhs.severity, rhs.severity) && MessagesPigeonInternal.deepEquals(lhs.labels, rhs.labels) && MessagesPigeonInternal.deepEquals(lhs.attributes, rhs.attributes) && MessagesPigeonInternal.deepEquals(lhs.attachments, rhs.attachments) && MessagesPigeonInternal.deepEquals(lhs.screenshots, rhs.screenshots)
+    return MessagesPigeonInternal.deepEquals(lhs.id, rhs.id) && MessagesPigeonInternal.deepEquals(lhs.type, rhs.type) && MessagesPigeonInternal.deepEquals(lhs.summary, rhs.summary) && MessagesPigeonInternal.deepEquals(lhs.reportDescription, rhs.reportDescription) && MessagesPigeonInternal.deepEquals(lhs.email, rhs.email) && MessagesPigeonInternal.deepEquals(lhs.severity, rhs.severity) && MessagesPigeonInternal.deepEquals(lhs.labels, rhs.labels) && MessagesPigeonInternal.deepEquals(lhs.attributes, rhs.attributes) && MessagesPigeonInternal.deepEquals(lhs.attachments, rhs.attachments) && MessagesPigeonInternal.deepEquals(lhs.screenshots, rhs.screenshots) && MessagesPigeonInternal.deepEquals(lhs.videoIncluded, rhs.videoIncluded)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -736,10 +742,11 @@ struct ReportSnapshotMessage: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: attributes, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: attachments, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: screenshots, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: videoIncluded, hasher: &hasher)
   }
 
   public var description: String {
-    return "ReportSnapshotMessage(id: \(String(describing: id)), type: \(String(describing: type)), summary: \(String(describing: summary)), reportDescription: \(String(describing: reportDescription)), email: \(String(describing: email)), severity: \(String(describing: severity)), labels: \(String(describing: labels)), attributes: \(String(describing: attributes)), attachments: \(String(describing: attachments)), screenshots: \(String(describing: screenshots)))"
+    return "ReportSnapshotMessage(id: \(String(describing: id)), type: \(String(describing: type)), summary: \(String(describing: summary)), reportDescription: \(String(describing: reportDescription)), email: \(String(describing: email)), severity: \(String(describing: severity)), labels: \(String(describing: labels)), attributes: \(String(describing: attributes)), attachments: \(String(describing: attachments)), screenshots: \(String(describing: screenshots)), videoIncluded: \(String(describing: videoIncluded)))"
   }
 }
 
@@ -760,6 +767,9 @@ struct CreatedReportSnapshotMessage: Hashable, CustomStringConvertible {
   var attributes: [String: Any]
   var attachmentNames: [String]
   var screenshotDisplayIds: [Int64]
+  /// Whether the captured video goes into the report (Android `Report.isVideoIncluded`, iOS
+  /// `BugseeExtendedReport.videoIncluded`).
+  var videoIncluded: Bool
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -773,6 +783,7 @@ struct CreatedReportSnapshotMessage: Hashable, CustomStringConvertible {
     let attributes = pigeonVar_list[6] as! [String: Any]
     let attachmentNames = pigeonVar_list[7] as! [String]
     let screenshotDisplayIds = pigeonVar_list[8] as! [Int64]
+    let videoIncluded = pigeonVar_list[9] as! Bool
 
     return CreatedReportSnapshotMessage(
       reportId: reportId,
@@ -783,7 +794,8 @@ struct CreatedReportSnapshotMessage: Hashable, CustomStringConvertible {
       labels: labels,
       attributes: attributes,
       attachmentNames: attachmentNames,
-      screenshotDisplayIds: screenshotDisplayIds
+      screenshotDisplayIds: screenshotDisplayIds,
+      videoIncluded: videoIncluded
     )
   }
   func toList() -> [Any?] {
@@ -797,13 +809,14 @@ struct CreatedReportSnapshotMessage: Hashable, CustomStringConvertible {
       attributes,
       attachmentNames,
       screenshotDisplayIds,
+      videoIncluded,
     ]
   }
   static func == (lhs: CreatedReportSnapshotMessage, rhs: CreatedReportSnapshotMessage) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.reportId, rhs.reportId) && MessagesPigeonInternal.deepEquals(lhs.type, rhs.type) && MessagesPigeonInternal.deepEquals(lhs.summary, rhs.summary) && MessagesPigeonInternal.deepEquals(lhs.reportDescription, rhs.reportDescription) && MessagesPigeonInternal.deepEquals(lhs.severity, rhs.severity) && MessagesPigeonInternal.deepEquals(lhs.labels, rhs.labels) && MessagesPigeonInternal.deepEquals(lhs.attributes, rhs.attributes) && MessagesPigeonInternal.deepEquals(lhs.attachmentNames, rhs.attachmentNames) && MessagesPigeonInternal.deepEquals(lhs.screenshotDisplayIds, rhs.screenshotDisplayIds)
+    return MessagesPigeonInternal.deepEquals(lhs.reportId, rhs.reportId) && MessagesPigeonInternal.deepEquals(lhs.type, rhs.type) && MessagesPigeonInternal.deepEquals(lhs.summary, rhs.summary) && MessagesPigeonInternal.deepEquals(lhs.reportDescription, rhs.reportDescription) && MessagesPigeonInternal.deepEquals(lhs.severity, rhs.severity) && MessagesPigeonInternal.deepEquals(lhs.labels, rhs.labels) && MessagesPigeonInternal.deepEquals(lhs.attributes, rhs.attributes) && MessagesPigeonInternal.deepEquals(lhs.attachmentNames, rhs.attachmentNames) && MessagesPigeonInternal.deepEquals(lhs.screenshotDisplayIds, rhs.screenshotDisplayIds) && MessagesPigeonInternal.deepEquals(lhs.videoIncluded, rhs.videoIncluded)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -817,10 +830,11 @@ struct CreatedReportSnapshotMessage: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: attributes, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: attachmentNames, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: screenshotDisplayIds, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: videoIncluded, hasher: &hasher)
   }
 
   public var description: String {
-    return "CreatedReportSnapshotMessage(reportId: \(String(describing: reportId)), type: \(String(describing: type)), summary: \(String(describing: summary)), reportDescription: \(String(describing: reportDescription)), severity: \(String(describing: severity)), labels: \(String(describing: labels)), attributes: \(String(describing: attributes)), attachmentNames: \(String(describing: attachmentNames)), screenshotDisplayIds: \(String(describing: screenshotDisplayIds)))"
+    return "CreatedReportSnapshotMessage(reportId: \(String(describing: reportId)), type: \(String(describing: type)), summary: \(String(describing: summary)), reportDescription: \(String(describing: reportDescription)), severity: \(String(describing: severity)), labels: \(String(describing: labels)), attributes: \(String(describing: attributes)), attachmentNames: \(String(describing: attachmentNames)), screenshotDisplayIds: \(String(describing: screenshotDisplayIds)), videoIncluded: \(String(describing: videoIncluded)))"
   }
 }
 
@@ -842,6 +856,8 @@ struct CreatedReportPatchMessage: Hashable, CustomStringConvertible {
   var clearAttributes: Bool
   var attributes: [String: Any]? = nil
   var removeAttributes: [String]? = nil
+  /// Sets whether the captured video goes into the report when not null.
+  var videoIncluded: Bool? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -855,6 +871,7 @@ struct CreatedReportPatchMessage: Hashable, CustomStringConvertible {
     let clearAttributes = pigeonVar_list[6] as! Bool
     let attributes: [String: Any]? = nilOrValue(pigeonVar_list[7])
     let removeAttributes: [String]? = nilOrValue(pigeonVar_list[8])
+    let videoIncluded: Bool? = nilOrValue(pigeonVar_list[9])
 
     return CreatedReportPatchMessage(
       setSummary: setSummary,
@@ -865,7 +882,8 @@ struct CreatedReportPatchMessage: Hashable, CustomStringConvertible {
       labels: labels,
       clearAttributes: clearAttributes,
       attributes: attributes,
-      removeAttributes: removeAttributes
+      removeAttributes: removeAttributes,
+      videoIncluded: videoIncluded
     )
   }
   func toList() -> [Any?] {
@@ -879,13 +897,14 @@ struct CreatedReportPatchMessage: Hashable, CustomStringConvertible {
       clearAttributes,
       attributes,
       removeAttributes,
+      videoIncluded,
     ]
   }
   static func == (lhs: CreatedReportPatchMessage, rhs: CreatedReportPatchMessage) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.setSummary, rhs.setSummary) && MessagesPigeonInternal.deepEquals(lhs.summary, rhs.summary) && MessagesPigeonInternal.deepEquals(lhs.setDescription, rhs.setDescription) && MessagesPigeonInternal.deepEquals(lhs.reportDescription, rhs.reportDescription) && MessagesPigeonInternal.deepEquals(lhs.severity, rhs.severity) && MessagesPigeonInternal.deepEquals(lhs.labels, rhs.labels) && MessagesPigeonInternal.deepEquals(lhs.clearAttributes, rhs.clearAttributes) && MessagesPigeonInternal.deepEquals(lhs.attributes, rhs.attributes) && MessagesPigeonInternal.deepEquals(lhs.removeAttributes, rhs.removeAttributes)
+    return MessagesPigeonInternal.deepEquals(lhs.setSummary, rhs.setSummary) && MessagesPigeonInternal.deepEquals(lhs.summary, rhs.summary) && MessagesPigeonInternal.deepEquals(lhs.setDescription, rhs.setDescription) && MessagesPigeonInternal.deepEquals(lhs.reportDescription, rhs.reportDescription) && MessagesPigeonInternal.deepEquals(lhs.severity, rhs.severity) && MessagesPigeonInternal.deepEquals(lhs.labels, rhs.labels) && MessagesPigeonInternal.deepEquals(lhs.clearAttributes, rhs.clearAttributes) && MessagesPigeonInternal.deepEquals(lhs.attributes, rhs.attributes) && MessagesPigeonInternal.deepEquals(lhs.removeAttributes, rhs.removeAttributes) && MessagesPigeonInternal.deepEquals(lhs.videoIncluded, rhs.videoIncluded)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -899,10 +918,11 @@ struct CreatedReportPatchMessage: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: clearAttributes, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: attributes, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: removeAttributes, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: videoIncluded, hasher: &hasher)
   }
 
   public var description: String {
-    return "CreatedReportPatchMessage(setSummary: \(String(describing: setSummary)), summary: \(String(describing: summary)), setDescription: \(String(describing: setDescription)), reportDescription: \(String(describing: reportDescription)), severity: \(String(describing: severity)), labels: \(String(describing: labels)), clearAttributes: \(String(describing: clearAttributes)), attributes: \(String(describing: attributes)), removeAttributes: \(String(describing: removeAttributes)))"
+    return "CreatedReportPatchMessage(setSummary: \(String(describing: setSummary)), summary: \(String(describing: summary)), setDescription: \(String(describing: setDescription)), reportDescription: \(String(describing: reportDescription)), severity: \(String(describing: severity)), labels: \(String(describing: labels)), clearAttributes: \(String(describing: clearAttributes)), attributes: \(String(describing: attributes)), removeAttributes: \(String(describing: removeAttributes)), videoIncluded: \(String(describing: videoIncluded)))"
   }
 }
 
@@ -1381,6 +1401,10 @@ protocol BugseeBridgeHostApi {
   func reportSetAttribute(handle: String, name: String, value: Any) throws -> Bool
   func reportRemoveAttribute(handle: String, name: String) throws -> Bool
   func reportClearAttributes(handle: String) throws -> Bool
+  /// Android 7.7.0 `Report.setVideoIncluded`, iOS 7.2.0 `videoIncluded`: false leaves the captured
+  /// video out of THIS report's bundle (the manifest then says `excluded_by_app`), true puts it back;
+  /// the last value set before the report is submitted wins.
+  func reportSetVideoIncluded(handle: String, included: Bool) throws -> Bool
   /// Copies ([move] false) or moves ([move] true) the file at [path] into the report's storage.
   func reportAddAttachment(handle: String, path: String, name: String, mimeType: String?, move: Bool) async throws -> String?
   /// Writes [data] (at most `kMaxAttachmentBytes`) into the report's storage.
@@ -1404,7 +1428,7 @@ protocol BugseeBridgeHostApi {
   /// PlatformException `invalid-argument` and nothing is applied.
   func createdReportApply(handle: String, patch: CreatedReportPatchMessage) throws -> Bool
   /// Copies the file at [path] into the report (never moves it). iOS keeps the bytes in memory
-  /// until upload and its SDK takes at most 3 files of 3 MiB (see doc/api-surface.md); a refusal
+  /// until upload; a report holds at most 5 files of 3 MiB on both SDKs (7.7.0 / 7.2.0, see doc/api-surface.md); a refusal
   /// is `limit` / `too-large`.
   func createdReportAddAttachment(handle: String, path: String, name: String, mimeType: String?) async throws -> String?
   func createdReportAddAttachmentBytes(handle: String, data: FlutterStandardTypedData, name: String, mimeType: String?) async throws -> String?
@@ -1476,8 +1500,10 @@ protocol BugseeBridgeHostApi {
   func isBlackout() throws -> Bool
   /// Opens the SDK's report dialog. A no-op before the SDK is launched.
   func showReportDialog(summary: String?, description: String?, severity: Int64?, labels: [String]?) throws
-  /// Creates and uploads a report with no UI. A no-op before the SDK is launched.
-  func upload(summary: String, description: String, severity: Int64?, labels: [String]?) throws
+  /// Creates and uploads a report with no UI. A no-op before the SDK is launched. [videoIncluded]
+  /// false is the per-call option of Android 7.7.0 (`ReportOptions.VideoIncluded`) and iOS 7.2.0
+  /// (`BugseeReportOptionVideoIncluded`): this report is made without the video; true passes no option.
+  func upload(summary: String, description: String, severity: Int64?, labels: [String]?, videoIncluded: Bool) throws
   /// Hands a batch of captured network events to the SDK through the wrapper channel, in order.
   /// Returns how many the SDK was handed: native drops the rest without error (the SDK is not
   /// launched, `capture.network` is off, the plugin has no channel yet, a malformed event). Never
@@ -1514,7 +1540,11 @@ protocol BugseeBridgeHostApi {
   /// is written by the SDK on the calling thread, which snapshots the capture ring: up to a couple
   /// of seconds on the platform thread would be jank or an ANR) and replies when it ran; a full queue
   /// answers `false`. iOS answers at once on the platform thread.
-  func logException(payload: String, handled: Bool, domain: String?) async throws -> Bool
+  ///
+  /// [videoIncluded] false leaves the video out of an ERROR report (the per-call option of Android
+  /// 7.7.0 and iOS 7.2.0); a crash report ([handled] false) ignores it on both SDKs, so native does not
+  /// pass it there. True passes no option.
+  func logException(payload: String, handled: Bool, domain: String?, videoIncluded: Bool) async throws -> Bool
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -1833,6 +1863,25 @@ class BugseeBridgeHostApiSetup {
     } else {
       reportClearAttributesChannel.setMessageHandler(nil)
     }
+    /// Android 7.7.0 `Report.setVideoIncluded`, iOS 7.2.0 `videoIncluded`: false leaves the captured
+    /// video out of THIS report's bundle (the manifest then says `excluded_by_app`), true puts it back;
+    /// the last value set before the report is submitted wins.
+    let reportSetVideoIncludedChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.reportSetVideoIncluded\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      reportSetVideoIncludedChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let handleArg = args[0] as! String
+        let includedArg = args[1] as! Bool
+        do {
+          let result = try api.reportSetVideoIncluded(handle: handleArg, included: includedArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      reportSetVideoIncludedChannel.setMessageHandler(nil)
+    }
     /// Copies ([move] false) or moves ([move] true) the file at [path] into the report's storage.
     let reportAddAttachmentChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.reportAddAttachment\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
@@ -1992,7 +2041,7 @@ class BugseeBridgeHostApiSetup {
       createdReportApplyChannel.setMessageHandler(nil)
     }
     /// Copies the file at [path] into the report (never moves it). iOS keeps the bytes in memory
-    /// until upload and its SDK takes at most 3 files of 3 MiB (see doc/api-surface.md); a refusal
+    /// until upload; a report holds at most 5 files of 3 MiB on both SDKs (7.7.0 / 7.2.0, see doc/api-surface.md); a refusal
     /// is `limit` / `too-large`.
     let createdReportAddAttachmentChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.createdReportAddAttachment\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
@@ -2458,7 +2507,9 @@ class BugseeBridgeHostApiSetup {
     } else {
       showReportDialogChannel.setMessageHandler(nil)
     }
-    /// Creates and uploads a report with no UI. A no-op before the SDK is launched.
+    /// Creates and uploads a report with no UI. A no-op before the SDK is launched. [videoIncluded]
+    /// false is the per-call option of Android 7.7.0 (`ReportOptions.VideoIncluded`) and iOS 7.2.0
+    /// (`BugseeReportOptionVideoIncluded`): this report is made without the video; true passes no option.
     let uploadChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.upload\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       uploadChannel.setMessageHandler { message, reply in
@@ -2467,8 +2518,9 @@ class BugseeBridgeHostApiSetup {
         let descriptionArg = args[1] as! String
         let severityArg: Int64? = nilOrValue(args[2])
         let labelsArg: [String]? = nilOrValue(args[3])
+        let videoIncludedArg = args[4] as! Bool
         do {
-          try api.upload(summary: summaryArg, description: descriptionArg, severity: severityArg, labels: labelsArg)
+          try api.upload(summary: summaryArg, description: descriptionArg, severity: severityArg, labels: labelsArg, videoIncluded: videoIncludedArg)
           reply(wrapResult(nil))
         } catch {
           reply(wrapError(error))
@@ -2545,6 +2597,10 @@ class BugseeBridgeHostApiSetup {
     /// is written by the SDK on the calling thread, which snapshots the capture ring: up to a couple
     /// of seconds on the platform thread would be jank or an ANR) and replies when it ran; a full queue
     /// answers `false`. iOS answers at once on the platform thread.
+    ///
+    /// [videoIncluded] false leaves the video out of an ERROR report (the per-call option of Android
+    /// 7.7.0 and iOS 7.2.0); a crash report ([handled] false) ignores it on both SDKs, so native does not
+    /// pass it there. True passes no option.
     let logExceptionChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.logException\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       logExceptionChannel.setMessageHandler { message, reply in
@@ -2552,9 +2608,10 @@ class BugseeBridgeHostApiSetup {
         let payloadArg = args[0] as! String
         let handledArg = args[1] as! Bool
         let domainArg: String? = nilOrValue(args[2])
+        let videoIncludedArg = args[3] as! Bool
         Task { @MainActor in
           do {
-            let result = try await api.logException(payload: payloadArg, handled: handledArg, domain: domainArg)
+            let result = try await api.logException(payload: payloadArg, handled: handledArg, domain: domainArg, videoIncluded: videoIncludedArg)
             reply(wrapResult(result))
           } catch {
             reply(wrapError(error))

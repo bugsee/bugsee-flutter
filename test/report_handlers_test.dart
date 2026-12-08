@@ -52,6 +52,7 @@ class FakeNative {
     'reportSetAttribute',
     'reportRemoveAttribute',
     'reportClearAttributes',
+    'reportSetVideoIncluded',
     'reportAddAttachment',
     'reportAddAttachmentBytes',
     'reportClearAttachments',
@@ -73,6 +74,7 @@ class FakeNative {
   final Map<String, String> fileFailure = {};
   final Map<String, List<ReportAttachmentMessage>> attachmentsOf = {};
   final Map<String, List<ReportScreenshotMessage>> screenshotsOf = {};
+  final Map<String, bool> videoIncludedOf = {};
   bool before = false;
   bool after = false;
   int completions = 0;
@@ -113,6 +115,7 @@ class FakeNative {
           attributes: attributesOf[handle] ?? {},
           attachments: attachmentsOf[handle] ?? [],
           screenshots: screenshotsOf[handle] ?? [],
+          videoIncluded: videoIncludedOf[handle] ?? true,
         );
       case 'reportAddAttachment':
       case 'reportAddAttachmentBytes':
@@ -130,6 +133,8 @@ class FakeNative {
         if (live) severityOf[handle] = v;
       case 'reportSetSummary':
         if (live) summaryOf[handle] = args[1];
+      case 'reportSetVideoIncluded':
+        if (live) videoIncludedOf[handle] = args[1]! as bool;
       case 'reportReplaceLabels':
         if (live) labelsOf[handle] = List<String>.from(args[1]! as List);
       case 'reportSetAttribute':
@@ -246,6 +251,21 @@ void main() {
       await settle();
       expect(seen!.type, isNull);
       expect(seen!.typeName, 'anr');
+    });
+
+    test('the video flag is read from the report and set by handle', () async {
+      native.videoIncludedOf['h1'] = false;
+      late bool before;
+      await bridge.setReportHandlers(
+        onBefore: (r) async {
+          before = (await r.read()).videoIncluded;
+          await r.setVideoIncluded(true);
+        },
+      );
+      await native.deliver(handle: 'h1');
+      await settle();
+      expect(before, isFalse);
+      expect(native.videoIncludedOf['h1'], isTrue);
     });
 
     test(

@@ -25,7 +25,7 @@ let package = Package(
         .library(name: "BugseeFlutterWrapper", targets: ["BugseeFlutterWrapper"])
     ],
     dependencies: [
-        .package(url: "https://github.com/bugsee/spm", exact: "7.1.0")
+        .package(url: "https://github.com/bugsee/spm", exact: "7.2.0")
     ],
     targets: [
         .target(

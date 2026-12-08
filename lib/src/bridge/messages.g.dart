@@ -654,6 +654,7 @@ class ReportSnapshotMessage {
     required this.attributes,
     required this.attachments,
     required this.screenshots,
+    required this.videoIncluded,
   });
 
   String id;
@@ -681,6 +682,10 @@ class ReportSnapshotMessage {
   /// The displays that hold a screenshot, ascending by display id.
   List<ReportScreenshotMessage> screenshots;
 
+  /// Whether the captured video goes into the bundle (Android 7.7.0 `Report.isVideoIncluded`, iOS
+  /// 7.2.0 `BGSReportContract.videoIncluded`, an optional member there). True when the SDK has none.
+  bool videoIncluded;
+
   List<Object?> _toList() {
     return <Object?>[
       id,
@@ -693,6 +698,7 @@ class ReportSnapshotMessage {
       attributes,
       attachments,
       screenshots,
+      videoIncluded,
     ];
   }
 
@@ -715,6 +721,7 @@ class ReportSnapshotMessage {
           .cast<ReportAttachmentMessage>(),
       screenshots: (result[9]! as List<Object?>)
           .cast<ReportScreenshotMessage>(),
+      videoIncluded: result[10]! as bool,
     );
   }
 
@@ -736,7 +743,8 @@ class ReportSnapshotMessage {
         _deepEquals(labels, other.labels) &&
         _deepEquals(attributes, other.attributes) &&
         _deepEquals(attachments, other.attachments) &&
-        _deepEquals(screenshots, other.screenshots);
+        _deepEquals(screenshots, other.screenshots) &&
+        _deepEquals(videoIncluded, other.videoIncluded);
   }
 
   @override
@@ -745,7 +753,7 @@ class ReportSnapshotMessage {
 
   @override
   String toString() {
-    return 'ReportSnapshotMessage(id: $id, type: $type, summary: $summary, reportDescription: $reportDescription, email: $email, severity: $severity, labels: $labels, attributes: $attributes, attachments: $attachments, screenshots: $screenshots)';
+    return 'ReportSnapshotMessage(id: $id, type: $type, summary: $summary, reportDescription: $reportDescription, email: $email, severity: $severity, labels: $labels, attributes: $attributes, attachments: $attachments, screenshots: $screenshots, videoIncluded: $videoIncluded)';
   }
 }
 
@@ -765,6 +773,7 @@ class CreatedReportSnapshotMessage {
     required this.attributes,
     required this.attachmentNames,
     required this.screenshotDisplayIds,
+    required this.videoIncluded,
   });
 
   String reportId;
@@ -785,6 +794,10 @@ class CreatedReportSnapshotMessage {
 
   List<int> screenshotDisplayIds;
 
+  /// Whether the captured video goes into the report (Android `Report.isVideoIncluded`, iOS
+  /// `BugseeExtendedReport.videoIncluded`).
+  bool videoIncluded;
+
   List<Object?> _toList() {
     return <Object?>[
       reportId,
@@ -796,6 +809,7 @@ class CreatedReportSnapshotMessage {
       attributes,
       attachmentNames,
       screenshotDisplayIds,
+      videoIncluded,
     ];
   }
 
@@ -815,6 +829,7 @@ class CreatedReportSnapshotMessage {
       attributes: (result[6]! as Map<Object?, Object?>).cast<String, Object>(),
       attachmentNames: (result[7]! as List<Object?>).cast<String>(),
       screenshotDisplayIds: (result[8]! as List<Object?>).cast<int>(),
+      videoIncluded: result[9]! as bool,
     );
   }
 
@@ -836,7 +851,8 @@ class CreatedReportSnapshotMessage {
         _deepEquals(labels, other.labels) &&
         _deepEquals(attributes, other.attributes) &&
         _deepEquals(attachmentNames, other.attachmentNames) &&
-        _deepEquals(screenshotDisplayIds, other.screenshotDisplayIds);
+        _deepEquals(screenshotDisplayIds, other.screenshotDisplayIds) &&
+        _deepEquals(videoIncluded, other.videoIncluded);
   }
 
   @override
@@ -845,7 +861,7 @@ class CreatedReportSnapshotMessage {
 
   @override
   String toString() {
-    return 'CreatedReportSnapshotMessage(reportId: $reportId, type: $type, summary: $summary, reportDescription: $reportDescription, severity: $severity, labels: $labels, attributes: $attributes, attachmentNames: $attachmentNames, screenshotDisplayIds: $screenshotDisplayIds)';
+    return 'CreatedReportSnapshotMessage(reportId: $reportId, type: $type, summary: $summary, reportDescription: $reportDescription, severity: $severity, labels: $labels, attributes: $attributes, attachmentNames: $attachmentNames, screenshotDisplayIds: $screenshotDisplayIds, videoIncluded: $videoIncluded)';
   }
 }
 
@@ -863,6 +879,7 @@ class CreatedReportPatchMessage {
     this.clearAttributes = false,
     this.attributes,
     this.removeAttributes,
+    this.videoIncluded,
   });
 
   bool setSummary;
@@ -886,6 +903,9 @@ class CreatedReportPatchMessage {
 
   List<String>? removeAttributes;
 
+  /// Sets whether the captured video goes into the report when not null.
+  bool? videoIncluded;
+
   List<Object?> _toList() {
     return <Object?>[
       setSummary,
@@ -897,6 +917,7 @@ class CreatedReportPatchMessage {
       clearAttributes,
       attributes,
       removeAttributes,
+      videoIncluded,
     ];
   }
 
@@ -916,6 +937,7 @@ class CreatedReportPatchMessage {
       clearAttributes: result[6]! as bool,
       attributes: (result[7] as Map<Object?, Object?>?)?.cast<String, Object>(),
       removeAttributes: (result[8] as List<Object?>?)?.cast<String>(),
+      videoIncluded: result[9] as bool?,
     );
   }
 
@@ -937,7 +959,8 @@ class CreatedReportPatchMessage {
         _deepEquals(labels, other.labels) &&
         _deepEquals(clearAttributes, other.clearAttributes) &&
         _deepEquals(attributes, other.attributes) &&
-        _deepEquals(removeAttributes, other.removeAttributes);
+        _deepEquals(removeAttributes, other.removeAttributes) &&
+        _deepEquals(videoIncluded, other.videoIncluded);
   }
 
   @override
@@ -946,7 +969,7 @@ class CreatedReportPatchMessage {
 
   @override
   String toString() {
-    return 'CreatedReportPatchMessage(setSummary: $setSummary, summary: $summary, setDescription: $setDescription, reportDescription: $reportDescription, severity: $severity, labels: $labels, clearAttributes: $clearAttributes, attributes: $attributes, removeAttributes: $removeAttributes)';
+    return 'CreatedReportPatchMessage(setSummary: $setSummary, summary: $summary, setDescription: $setDescription, reportDescription: $reportDescription, severity: $severity, labels: $labels, clearAttributes: $clearAttributes, attributes: $attributes, removeAttributes: $removeAttributes, videoIncluded: $videoIncluded)';
   }
 }
 
@@ -1829,6 +1852,30 @@ class BugseeBridgeHostApi {
     return pigeonVar_replyValue! as bool;
   }
 
+  /// Android 7.7.0 `Report.setVideoIncluded`, iOS 7.2.0 `videoIncluded`: false leaves the captured
+  /// video out of THIS report's bundle (the manifest then says `excluded_by_app`), true puts it back;
+  /// the last value set before the report is submitted wins.
+  Future<bool> reportSetVideoIncluded(String handle, bool included) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.reportSetVideoIncluded$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[handle, included],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
   /// Copies ([move] false) or moves ([move] true) the file at [path] into the report's storage.
   Future<String?> reportAddAttachment(
     String handle,
@@ -2031,7 +2078,7 @@ class BugseeBridgeHostApi {
   }
 
   /// Copies the file at [path] into the report (never moves it). iOS keeps the bytes in memory
-  /// until upload and its SDK takes at most 3 files of 3 MiB (see doc/api-surface.md); a refusal
+  /// until upload; a report holds at most 5 files of 3 MiB on both SDKs (7.7.0 / 7.2.0, see doc/api-surface.md); a refusal
   /// is `limit` / `too-large`.
   Future<String?> createdReportAddAttachment(
     String handle,
@@ -2641,12 +2688,15 @@ class BugseeBridgeHostApi {
     );
   }
 
-  /// Creates and uploads a report with no UI. A no-op before the SDK is launched.
+  /// Creates and uploads a report with no UI. A no-op before the SDK is launched. [videoIncluded]
+  /// false is the per-call option of Android 7.7.0 (`ReportOptions.VideoIncluded`) and iOS 7.2.0
+  /// (`BugseeReportOptionVideoIncluded`): this report is made without the video; true passes no option.
   Future<void> upload(
     String summary,
     String description,
     int? severity,
     List<String>? labels,
+    bool videoIncluded,
   ) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.upload$pigeonVar_messageChannelSuffix';
@@ -2656,7 +2706,7 @@ class BugseeBridgeHostApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[summary, description, severity, labels],
+      <Object?>[summary, description, severity, labels, videoIncluded],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
@@ -2743,10 +2793,15 @@ class BugseeBridgeHostApi {
   /// is written by the SDK on the calling thread, which snapshots the capture ring: up to a couple
   /// of seconds on the platform thread would be jank or an ANR) and replies when it ran; a full queue
   /// answers `false`. iOS answers at once on the platform thread.
+  ///
+  /// [videoIncluded] false leaves the video out of an ERROR report (the per-call option of Android
+  /// 7.7.0 and iOS 7.2.0); a crash report ([handled] false) ignores it on both SDKs, so native does not
+  /// pass it there. True passes no option.
   Future<bool> logException(
     String payload,
     bool handled,
     String? domain,
+    bool videoIncluded,
   ) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.logException$pigeonVar_messageChannelSuffix';
@@ -2756,7 +2811,7 @@ class BugseeBridgeHostApi {
       binaryMessenger: pigeonVar_binaryMessenger,
     );
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
-      <Object?>[payload, handled, domain],
+      <Object?>[payload, handled, domain, videoIncluded],
     );
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 

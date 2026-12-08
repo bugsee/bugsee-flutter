@@ -30,6 +30,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy, nullable) dispatch_block_t onSummarySet;
 /// How many times `reportId` / `type` were read.
 @property(nonatomic) NSUInteger reads;
+/// The optional `videoIncluded` member (7.2.0); YES until set.
+@property(nonatomic) BOOL fakeVideoIncluded;
 
 // ---- Attachments and screenshots: a model of what the SDK does (`BGSReport.m`) ----------
 /// The attachments the report holds (`BGSFlutterFakeAttachment`s).

@@ -558,11 +558,18 @@ final class BugseeRuntime {
     String description, {
     ReportSeverity? severity,
     List<String>? labels,
+    bool videoIncluded = true,
   }) async {
     final checked = labels == null ? null : checkLabels(labels);
     await _call<void>('upload', null, () async {
       await logs.flushBeforeReport();
-      await host.upload(summary, description, severity?.value, checked);
+      await host.upload(
+        summary,
+        description,
+        severity?.value,
+        checked,
+        videoIncluded,
+      );
     }, argument: 'severity');
   }
 
@@ -740,7 +747,12 @@ final class BugseeRuntime {
   /// The installed handlers (FlutterError, PlatformDispatcher, isolate listeners, zone errors).
   late final ErrorCapture errorCapture = ErrorCapture(
     report: (payload, {required handled}) async {
-      await _sendException(payload, handled: handled, domain: null);
+      await _sendException(
+        payload,
+        handled: handled,
+        domain: null,
+        videoIncluded: true,
+      );
     },
     enabled: () => _detectCrash,
     warn: _warn,
@@ -753,6 +765,7 @@ final class BugseeRuntime {
     StackTrace? stack, {
     required bool handled,
     String? domain,
+    bool videoIncluded = true,
     bool stackCaptured = false,
   }) {
     if (domain != null &&
@@ -769,20 +782,26 @@ final class BugseeRuntime {
       stack,
       stackCaptured: stackCaptured,
     );
-    return _sendException(payload, handled: handled, domain: domain);
+    return _sendException(
+      payload,
+      handled: handled,
+      domain: domain,
+      videoIncluded: videoIncluded,
+    );
   }
 
   Future<bool> _sendException(
     ExceptionPayload payload, {
     required bool handled,
     required String? domain,
+    required bool videoIncluded,
   }) => _call<bool>(
     'logException',
     false,
     () async {
       // The lines printed before the error are in the report it makes.
       await logs.flushBeforeReport();
-      return host.logException(payload.json, handled, domain);
+      return host.logException(payload.json, handled, domain, videoIncluded);
     },
     // Dart checked the domain and built a document under the limit, so a refusal is about the
     // document: the native message says what (never the domain, which was valid).

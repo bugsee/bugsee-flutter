@@ -33,6 +33,7 @@ public class FacadeOpsTest {
 
     /** Records every call; stores attributes the way the SDK does (a double as a 32-bit float). */
     private static final class FakeSdk implements FacadeOps.Sdk {
+        boolean lastVideoIncluded = true;
         final List<String> calls = new ArrayList<>();
         final Map<String, Serializable> attributes = new LinkedHashMap<>();
         /** Mimics the SDK's silent drop of an over-limit string. */
@@ -196,8 +197,9 @@ public class FacadeOpsTest {
 
         @Override
         public void upload(String summary, String description, IssueSeverity severity,
-                List<String> labels) {
+                List<String> labels, boolean videoIncluded) {
             record("upload");
+            lastVideoIncluded = videoIncluded;
             lastReport = new String[] {summary, description};
             lastSeverity = severity;
             lastLabels = labels;
@@ -571,12 +573,15 @@ public class FacadeOpsTest {
     @Test
     public void uploadAndTheDialogMapSeverityByValueAndKeepUnsetAsNull() throws Exception {
         final FakeSdk sdk = new FakeSdk();
-        FacadeOps.upload(sdk, "s", "d", 5L, Arrays.asList("x", "y"));
+        FacadeOps.upload(sdk, "s", "d", 5L, Arrays.asList("x", "y"), true);
         assertSame(IssueSeverity.Blocker, sdk.lastSeverity);
         assertEquals(Arrays.asList("x", "y"), sdk.lastLabels);
-        FacadeOps.upload(sdk, "s", "d", null, null);
+        FacadeOps.upload(sdk, "s", "d", null, null, true);
         assertNull("null lets the SDK apply its default priority", sdk.lastSeverity);
         assertNull(sdk.lastLabels);
+        assertTrue(sdk.lastVideoIncluded);
+        FacadeOps.upload(sdk, "s", "d", null, null, false);
+        assertFalse("the per-call video option reaches the SDK", sdk.lastVideoIncluded);
         FacadeOps.showReportDialog(sdk, null, null, null, null);
         assertNull(sdk.lastReport[0]);
         FacadeOps.showReportDialog(sdk, "s", "d", 1L, Arrays.asList("l"));
@@ -586,11 +591,11 @@ public class FacadeOpsTest {
     @Test
     public void badReportArgumentsNeverReachTheSdk() {
         final FakeSdk sdk = new FakeSdk();
-        assertInvalid(() -> FacadeOps.upload(sdk, null, "d", null, null), sdk);
-        assertInvalid(() -> FacadeOps.upload(sdk, "s", null, null, null), sdk);
-        assertInvalid(() -> FacadeOps.upload(sdk, "s", "d", 0L, null), sdk);
-        assertInvalid(() -> FacadeOps.upload(sdk, "s", "d", 6L, null), sdk);
-        assertInvalid(() -> FacadeOps.upload(sdk, "s", "d", null, Arrays.asList("ok", 1)), sdk);
+        assertInvalid(() -> FacadeOps.upload(sdk, null, "d", null, null, true), sdk);
+        assertInvalid(() -> FacadeOps.upload(sdk, "s", null, null, null, true), sdk);
+        assertInvalid(() -> FacadeOps.upload(sdk, "s", "d", 0L, null, true), sdk);
+        assertInvalid(() -> FacadeOps.upload(sdk, "s", "d", 6L, null, true), sdk);
+        assertInvalid(() -> FacadeOps.upload(sdk, "s", "d", null, Arrays.asList("ok", 1), true), sdk);
         assertInvalid(() -> FacadeOps.showReportDialog(sdk, "s", "d", 9L, null), sdk);
         assertInvalid(() -> FacadeOps.showReportDialog(sdk, "s", "d", null, Arrays.asList((Object) null)), sdk);
     }
@@ -616,7 +621,7 @@ public class FacadeOpsTest {
             () -> FacadeOps.isBlackout(sdk),
             () -> FacadeOps.captureViewHierarchy(sdk),
             () -> FacadeOps.showReportDialog(sdk, null, null, null, null),
-            () -> FacadeOps.upload(sdk, "s", "d", null, null),
+            () -> FacadeOps.upload(sdk, "s", "d", null, null, true),
         };
         for (final FacadeCall call : all) {
             try {

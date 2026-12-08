@@ -182,7 +182,8 @@
   [self assertRefused:[BGSFlutterReportFiles addData:[NSData dataWithBytes:"x" length:1] name:@"n" mimeType:nil onReport:_report] code:BGSFlutterFileLimit];
   XCTAssertEqual(_report.adds.count, before, @"the SDK was not asked");
   XCTAssertTrue([self exists:_source]);
-  XCTAssertEqual(BGSFlutterMaxReportAttachments, 1000u);
+  XCTAssertEqual(BGSFlutterMaxReportAttachments, 5u, @"BGSReportMaxAttachments (7.2.0; 1000 before)");
+  XCTAssertEqual(BGSFlutterMaxAttachmentFileBytes, 3ULL * 1024ULL * 1024ULL, @"BGSReportMaxAttachmentBytes (7.2.0)");
 }
 
 #pragma mark - Bytes

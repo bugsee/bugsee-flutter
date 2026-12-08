@@ -360,7 +360,10 @@ void main() {
       );
       expect(wrapperObjc, contains('dispatchPhase:BGSFlutterReportPhaseAfter'));
       expect(wrapperObjc, isNot(contains('completion();')));
-      expect(wrapperObjc, contains('onMainThread:[NSThread isMainThread]'));
+      expect(
+        wrapperObjc,
+        contains('completionAwaited:Bugsee.reportHandlerCompletionAwaited'),
+      );
     });
   });
 }

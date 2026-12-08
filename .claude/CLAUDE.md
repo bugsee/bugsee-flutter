@@ -4,7 +4,7 @@ Guidance for reviewers and agents working in this repository.
 
 ## Project
 
-`bugsee_flutter`: the Flutter wrapper for the Bugsee 7.x native SDKs (Android 7.6.0, iOS 7.1.0), version `10.0.0-dev.1`,
+`bugsee_flutter`: the Flutter wrapper for the Bugsee 7.x native SDKs (Android 7.7.0, iOS 7.2.0), version `10.0.0-dev.1`,
 unpublished, plus the separate `packages/bugsee_flutter_feedback`. The implementation is complete and merged into `main` (formerly `nextgen`);
 `PLAN.md` is the status, the decisions (D1 to D13), the open questions and the release checklist. The authoritative wrapper spec is
 `sdk/wrapper-workbook` in the `bugsee/specs` repository (refer to it by repo name); `doc/workbook-conformance.md` maps it to the code.
@@ -41,8 +41,9 @@ long form of everything below), `doc/api-surface.md`, `doc/verification.md` (dev
   PHYSICAL pixels, iOS POINTS (never multiply by `UIScreen.scale`); scale, add position, THEN floor l/t and ceil r/b; versions derived from what is
   served (per display, never 0, no-op never moves them); anything unplaceable serves the WHOLE display (fail closed), only a view known off-screen
   serves nothing; a failed publish is retried and never abandoned. Known limit: a newly appearing region is in the clear for its first frame.
-- **Report handlers** (Part 7): the SDK completion runs exactly once on every path and the pipeline NEVER blocks (iOS runs the handler on the
-  main thread, which Dart's reply needs); `isTerminating` never reaches Dart; the window is the SDK's budget less a margin (numbers extracted from SDK
+- **Report handlers** (Part 7): the SDK completion runs exactly once on every path and the pipeline NEVER blocks (iOS 7.2.0 calls handlers on ONE serial
+  background queue for every report, the main thread before: a wait would hold every report's handlers, or deadlock an older SDK; the live path is told from recovery
+  by `+[Bugsee reportHandlerCompletionAwaited]`, not by the thread); `isTerminating` never reaches Dart; the window is the SDK's budget less a margin (numbers extracted from SDK
   source into `test/fixtures/report_enums.json`, not copied from the wrapper); `onBefore` at-most-once, `onAfter` at-least-once with a stable
   `deliveryId`; an Android native-crash report recovered after a normal session is dispatched on `BugseeReportHandlerThread` with the live window
   (device-measured), the early-crash path completes at once; a late edit is `ReportClosedError`. Guard: `test/report_handlers_drift_test.dart`.

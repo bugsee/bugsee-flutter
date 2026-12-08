@@ -40,6 +40,7 @@ final class ReportSnapshot {
     required this.attributes,
     this.attachments = const [],
     this.screenshots = const [],
+    this.videoIncluded = true,
   });
 
   final String id;
@@ -66,6 +67,11 @@ final class ReportSnapshot {
 
   /// The screenshots the report holds, ascending by display id.
   final List<ReportScreenshot> screenshots;
+
+  /// Whether the captured video goes into the report's bundle (Android 7.7.0, iOS 7.2.0): `true`
+  /// unless the app left it out (`Bugsee.upload(videoIncluded: false)`, a handler's
+  /// [ReportProxy.setVideoIncluded]).
+  final bool videoIncluded;
 }
 
 /// The live report behind one report-handler delivery: an opaque handle plus the
@@ -162,6 +168,7 @@ final class ReportProxy {
         for (final s in m.screenshots)
           ReportScreenshot(displayId: s.displayId, annotated: s.annotated),
       ]),
+      videoIncluded: m.videoIncluded,
     );
   }
 
@@ -212,6 +219,14 @@ final class ReportProxy {
   Future<void> clearAttributes() =>
       _apply(() => _host.reportClearAttributes(_handle));
 
+  /// Leaves the captured video out of THIS report's bundle (`false`) or puts it back (`true`, the
+  /// default). Nothing is deleted and capture is not touched: the bundle just has no video, and its
+  /// manifest says `excluded_by_app`. The last value set before the handler returns wins. It does
+  /// not redact frames already captured: a later report whose window overlaps them includes them
+  /// unless it leaves its video out too. Android 7.7.0 and iOS 7.2.0.
+  Future<void> setVideoIncluded(bool included) =>
+      _apply(() => _host.reportSetVideoIncluded(_handle, included));
+
   /// Adds the file at [path] to the report. [name] is its display name in the report (the bundle
   /// manifest entry's `name`), [mimeType] its type (`type/subtype`, or `null` for unknown).
   ///
@@ -225,7 +240,7 @@ final class ReportProxy {
   /// regular file: Android 10+ scoped storage and both platforms' sandboxes decide which files that
   /// is (the app's own directories always are). A file may be at most [maxAttachmentFileBytes]
   /// (otherwise [ReportAttachmentFailure.tooLarge]); the copy is a native file copy and is not read
-  /// into memory. The SDK takes at most 1000 attachments per report.
+  /// into memory. The SDK takes at most 5 attachments per report.
   ///
   /// Throws [BugseeArgumentException] for a path, name or type that is malformed (nothing was
   /// sent), [ReportAttachmentException] when the SDK or the file system refused it, and

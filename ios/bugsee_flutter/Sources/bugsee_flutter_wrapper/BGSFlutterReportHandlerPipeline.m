@@ -19,8 +19,8 @@ int64_t BGSFlutterReportRemainingMs(int64_t budgetMs, int64_t elapsedMs) {
   return MAX(0, budgetMs - MAX(0, elapsedMs));
 }
 
-int64_t BGSFlutterReportDeadlineMs(BOOL onMainThread) {
-  return onMainThread ? BGSFlutterReportLiveDeadlineMs : BGSFlutterReportRecoveryDeadlineMs;
+int64_t BGSFlutterReportDeadlineMs(BOOL completionAwaited) {
+  return completionAwaited ? BGSFlutterReportLiveDeadlineMs : BGSFlutterReportRecoveryDeadlineMs;
 }
 
 @interface BGSFlutterReportRequest ()
@@ -182,7 +182,7 @@ static NSString *SafeReportId(id report) {
   BGSFlutterReportLog _log;
   BGSFlutterReportClock _clock;
 
-  /// Guards everything below. The SDK dispatches on main (live) or its own threads (recovery),
+  /// Guards everything below. The SDK dispatches on a background queue of its own (live) or a worker (recovery),
   /// Dart completes on main, deadlines fire on the scheduler's queue: all of them meet here.
   /// Never held while calling out: not the SDK's completion, not a sink, not the scheduler.
   os_unfair_lock _lock;
@@ -211,8 +211,8 @@ static NSString *SafeReportId(id report) {
           dispatch_block_cancel((dispatch_block_t)token);
         }
         platformPost:^(dispatch_block_t task) {
-          // Never inline, even when the caller IS the main thread (the live path): the request
-          // is sent after the SDK's call has returned.
+          // Never inline: the request is sent after the SDK's call has returned, and Dart's reply
+          // is delivered on the main queue (the SDK's own thread is not the one the reply uses).
           dispatch_async(dispatch_get_main_queue(), task);
         }
         log:^(NSString *line) {
@@ -310,7 +310,7 @@ static NSString *SafeReportId(id report) {
 - (void)dispatchPhase:(BGSFlutterReportPhase)phase
                report:(id)report
         isTerminating:(BOOL)isTerminating
-         onMainThread:(BOOL)onMainThread
+         completionAwaited:(BOOL)completionAwaited
            completion:(dispatch_block_t)completion {
   // At most once, whatever happens below.
   NSObject *onceGuard = [[NSObject alloc] init];
@@ -328,7 +328,7 @@ static NSString *SafeReportId(id report) {
     [self dispatchOnce:phase
                 report:report
          isTerminating:isTerminating
-          onMainThread:onMainThread
+          completionAwaited:completionAwaited
             completion:once];
   } @catch (NSException *exception) {
     // Whatever went wrong, the SDK must not wait for us.
@@ -340,7 +340,7 @@ static NSString *SafeReportId(id report) {
 - (void)dispatchOnce:(BGSFlutterReportPhase)phase
               report:(id)report
        isTerminating:(BOOL)isTerminating
-        onMainThread:(BOOL)onMainThread
+        completionAwaited:(BOOL)completionAwaited
           completion:(dispatch_block_t)completion {
   if (report == nil) {
     [self completeUnminted:phase reportId:nil completion:completion by:@"no-report"];
@@ -367,7 +367,7 @@ static NSString *SafeReportId(id report) {
     return;
   }
 
-  const int64_t deadlineMs = BGSFlutterReportDeadlineMs(onMainThread);
+  const int64_t deadlineMs = BGSFlutterReportDeadlineMs(completionAwaited);
   NSString *reportId = SafeReportId(report);
   NSString *type = [BGSFlutterReportOps typeOfReport:report];
   os_unfair_lock_lock(&_lock);
@@ -418,8 +418,9 @@ static NSString *SafeReportId(id report) {
     }
     _log([NSString stringWithFormat:@"[BugseeFlutter] report handler %@ phase=%@ deadline=%lld",
                                     handleId, PhaseWire(phase), deadlineMs]);
-    // To the main queue, never inline and never waited for. Dart's reply is delivered there, and
-    // on the live path this very call IS the main thread: see the class comment.
+    // To the main queue, never inline and never waited for: Dart is reached from there, and the
+    // SDK's serial handler queue (one call at a time across every report, 7.2.0) must come back
+    // at once: see the class comment.
     _platformPost(^{
       [self deliver:handle target:target request:request];
     });

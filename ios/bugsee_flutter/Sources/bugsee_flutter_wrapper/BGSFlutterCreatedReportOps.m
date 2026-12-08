@@ -4,8 +4,10 @@
 
 @import Bugsee.SPI;
 
-// `ATTACHMENTS_LIMIT` and `MAX_SIZE_ATTACHMENT` in `BGSAttachment.h`.
-const NSUInteger BGSFlutterCreatedReportMaxAttachments = 3;
+// A created report (`BugseeExtendedReport`) is held to the report's own limits since 7.2.0:
+// `BGSReportMaxAttachments` and `BGSReportMaxAttachmentBytes` (`BGSReport.h`). It was 3
+// (`ATTACHMENTS_LIMIT`, which now only bounds what a `BugseeDelegate` may return).
+const NSUInteger BGSFlutterCreatedReportMaxAttachments = 5;
 const NSUInteger BGSFlutterCreatedReportMaxAttachmentBytes = 3u * 1024u * 1024u;
 
 @implementation BGSFlutterCreatedReportSnapshot
@@ -45,6 +47,7 @@ const NSUInteger BGSFlutterCreatedReportMaxAttachmentBytes = 3u * 1024u * 1024u;
   }
   s.attachmentNames = names;
   s.screenshotDisplayIds = report.screenshot != nil ? @[ @0 ] : @[];
+  s.videoIncluded = report.videoIncluded;
   return s;
 }
 
@@ -92,6 +95,9 @@ const NSUInteger BGSFlutterCreatedReportMaxAttachmentBytes = 3u * 1024u * 1024u;
   if (patch.labels != nil) {
     // Assignment replaces; there is no clear-then-add on this class.
     report.labels = patch.labels;
+  }
+  if (patch.videoIncluded != nil) {
+    report.videoIncluded = patch.videoIncluded.boolValue;
   }
   if (patch.clearAttributes) {
     [report clearAllAttributes];

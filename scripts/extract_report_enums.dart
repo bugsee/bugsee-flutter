@@ -18,10 +18,11 @@
 //     --android-report /tmp/IssueReport.java --ios-report /tmp/BGSReport.m --ios-attachment /tmp/BGSAttachment.h \
 //     --ios-options-private .../BGSOptionsPrivate.h [--check]
 //
-// (Phase 6) The same fixture carries the SDKs' ATTACHMENT limits: Android `IssueReport.MAX_ATTACHMENTS`
-// (v7.4.2, `library/src/main/java/com/bugsee/library/reporting/IssueReport.java`), iOS
-// `kBGSMaxReportAttachments` (`BGSReport.m`) and the legacy `BugseeExtendedReport` rules
-// `ATTACHMENTS_LIMIT` / `MAX_SIZE_ATTACHMENT` (`BGSAttachment.h`), all `BugseeDev/BugseeLib/BugseeLib/` at
+// (Phase 6) The same fixture carries the SDKs' ATTACHMENT limits: Android `IssueReport.MAX_ATTACHMENTS` and
+// `MAX_ATTACHMENT_BYTES` (`library/src/main/java/com/bugsee/library/reporting/IssueReport.java`), iOS
+// `BGSReportMaxAttachments` and `BGSReportMaxAttachmentBytes` (`BGSReport.m`; named `kBGSMaxReportAttachments` and
+// 1000 before 7.2.0, and Android's was 1000 before 7.7.0) and `ATTACHMENTS_LIMIT` (`BGSAttachment.h`, what a
+// delegate may return), all `BugseeDev/BugseeLib/BugseeLib/` at
 // the commit of --ios-source-ref, so the wrapper's copies of those numbers are compared with
 // the SDKs', never with themselves.
 //
@@ -103,6 +104,30 @@ int javaInt(String source, String name) {
   ).firstMatch(stripComments(source));
   if (m == null) throw FormatException('no constant $name');
   return int.parse(m.group(1)!.replaceAll('_', ''));
+}
+
+/// `static final long NAME = 3L * 1024L * 1024L;` in Java: the product of the integers.
+int javaProduct(String source, String name) {
+  final m = RegExp('$name\\s*=\\s*([\\dL*\\s_]+);')
+      .firstMatch(stripComments(source));
+  if (m == null) throw FormatException('no constant $name');
+  return m
+      .group(1)!
+      .split('*')
+      .map((p) => int.parse(p.trim().replaceAll(RegExp('[L_]'), '')))
+      .reduce((a, b) => a * b);
+}
+
+/// `const unsigned long long NAME = 3ULL * 1024ULL * 1024ULL;` in Objective-C.
+int objcProduct(String source, String name) {
+  final m = RegExp('$name\\s*=\\s*([\\dUL*\\s]+);')
+      .firstMatch(stripComments(source));
+  if (m == null) throw FormatException('no constant $name');
+  return m
+      .group(1)!
+      .split('*')
+      .map((p) => int.parse(p.trim().replaceAll(RegExp('[UL]'), '')))
+      .reduce((a, b) => a * b);
 }
 
 /// `static const NSUInteger NAME = 1000;` in Objective-C.
@@ -200,7 +225,13 @@ Map<String, Object?> extract({
         'ReportHandlerCallbackTimeout',
       ),
     },
-    'attachments': {'maxPerReport': javaInt(androidReport, 'MAX_ATTACHMENTS')},
+    'attachments': {
+      'maxPerReport': javaInt(androidReport, 'MAX_ATTACHMENTS'),
+      'maxBytesPerAttachment': javaProduct(
+        androidReport,
+        'MAX_ATTACHMENT_BYTES',
+      ),
+    },
   },
   'ios': {
     'BugseeSeverityLevel': objcEnum(iosConstants, 'BugseeSeverityLevel'),
@@ -228,15 +259,16 @@ Map<String, Object?> extract({
     },
     'attachments': {
       'source': iosSourceRef,
-      'maxPerReport': objcInt(iosReport, 'kBGSMaxReportAttachments'),
-      'legacyCreatedReportMaxCount': objcDefine(
-        iosAttachment,
-        'ATTACHMENTS_LIMIT',
+      // 7.2.0 renamed `kBGSMaxReportAttachments` to the exported `BGSReportMaxAttachments` and made
+      // it 5 (it was 1000), with 3 MiB per attachment: one limit for every way of adding one.
+      'maxPerReport': objcInt(iosReport, 'BGSReportMaxAttachments'),
+      'maxBytesPerAttachment': objcProduct(
+        iosReport,
+        'BGSReportMaxAttachmentBytes',
       ),
-      'legacyCreatedReportMaxBytes': objcDefine(
-        iosAttachment,
-        'MAX_SIZE_ATTACHMENT',
-      ),
+      // `ATTACHMENTS_LIMIT` (3) is only how many a `BugseeDelegate` may RETURN; a created report
+      // (`BugseeExtendedReport`) takes the report's own limit above since 7.2.0.
+      'delegateReturnMaxCount': objcDefine(iosAttachment, 'ATTACHMENTS_LIMIT'),
     },
   },
 };

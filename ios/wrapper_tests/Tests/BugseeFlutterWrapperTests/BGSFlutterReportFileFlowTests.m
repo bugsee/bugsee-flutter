@@ -224,7 +224,7 @@
   [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                     report:_handlerReport
              isTerminating:NO
-              onMainThread:YES
+              completionAwaited:YES
                 completion:^{
                   self->_completions++;
                 }];
@@ -352,7 +352,7 @@
   [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                     report:raising
              isTerminating:NO
-              onMainThread:YES
+              completionAwaited:YES
                 completion:^{
                   self->_completions++;
                 }];
@@ -714,7 +714,7 @@
   [_flow uploadCreated:handle reply:[self collector:[NSMutableArray array]]];
   XCTAssertEqual(_createdWorker.tasks.count, (NSUInteger)BGSFlutterCreatedOpsLimit + 1, @"queued behind them");
   [self drainAll];
-  XCTAssertEqualObjects(_sdk.countsAtUpload, @[ @3 ], @"the SDK keeps 3 legacy attachments; all the adds ran first");
+  XCTAssertEqualObjects(_sdk.countsAtUpload, @[ @5 ], @"the report keeps at most 5 attachments (7.2.0); all the adds ran first");
   XCTAssertEqual(accepted.count, (NSUInteger)BGSFlutterCreatedOpsLimit);
 }
 

@@ -11,6 +11,7 @@ static void Unmodeled(SEL selector) {
   self = [super init];
   if (self) {
     _fakeReportId = @"report-1";
+    _fakeVideoIncluded = YES;
     _fakeType = @"bug";
     _fakeLabels = [NSMutableArray array];
     _fakeAttributes = [NSMutableDictionary dictionary];
@@ -99,6 +100,11 @@ static void Unmodeled(SEL selector) {
 - (void)removeAttributeForName:(NSString *)name {
   [self record:_cmd];
   [_fakeAttributes removeObjectForKey:name];
+}
+- (BOOL)videoIncluded { return _fakeVideoIncluded; }
+- (void)setVideoIncluded:(BOOL)videoIncluded {
+  [self record:_cmd];
+  _fakeVideoIncluded = videoIncluded;
 }
 - (void)clearAllAttributes {
   [self record:_cmd];

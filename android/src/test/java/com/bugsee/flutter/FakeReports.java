@@ -43,6 +43,7 @@ final class FakeReports {
         String description;
         String email;
         IssueSeverity severity = IssueSeverity.Medium;
+        boolean videoIncluded = true;
         final List<String> labels = new ArrayList<>();
         final Map<String, Serializable> attributes = new LinkedHashMap<>();
         /** Runs before / after the summary is stored; lets a test widen or observe the window. */
@@ -78,7 +79,7 @@ final class FakeReports {
         List<String> mutations() {
             final List<String> result = new ArrayList<>();
             for (final String call : calls) {
-                if (!call.startsWith("get")) {
+                if (!call.startsWith("get") && !call.startsWith("is")) {
                     result.add(call);
                 }
             }
@@ -228,6 +229,11 @@ final class FakeReports {
                 return null;
             case "clearAllAttributes":
                 s.attributes.clear();
+                return null;
+            case "isVideoIncluded":
+                return s.videoIncluded;
+            case "setVideoIncluded":
+                s.videoIncluded = (Boolean) args[0];
                 return null;
             case "getAttachments":
                 return new ArrayList<>(s.attachments);

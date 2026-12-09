@@ -17,7 +17,7 @@
 // pubspec.yaml, so the version is a literal;
 // test/wrapper_identity_test.dart fails if any copy drifts.
 static NSString *const BGSFlutterWrapperType = @"flutter";
-static NSString *const BGSFlutterWrapperVersion = @"10.0.0-dev.1";
+static NSString *const BGSFlutterWrapperVersion = @"10.0.0-beta.1";
 
 static NSString *const BGSFlutterUnknown = @"unknown";
 
@@ -150,18 +150,18 @@ static NSString *BGSFlutterStringOr(id value, NSString *fallback) {
   return [_secureRectangles pullForDisplay:display];
 }
 
-// Report handlers (workbook Part 7): see BGSFlutterReportHandlerPipeline. Since 7.2.0 the SDK calls these on
-// a serial background queue of its own on the live path (the main thread before), on recovery on a worker;
-// `+[Bugsee reportHandlerCompletionAwaited]` tells the two apart. Nothing here may block, and the
-// SDK's completion runs exactly once whatever happens. The pipeline is process-wide, not part of
-// this replaceable object.
+// Report handlers (workbook Part 7): see BGSFlutterReportHandlerPipeline. On the live path the
+// SDK calls these on the main thread (up to iOS SDK 7.1.0) or on its serial handler queue (later),
+// on recovery on a worker, so nothing here may block, and the SDK's completion runs exactly once
+// whatever happens. Which path it is is read here, synchronously, before anything hops. The
+// pipeline is process-wide, not part of this replaceable object.
 - (void)onBeforeReportCreated:(id<BGSReportContract>)report
                 isTerminating:(BOOL)isTerminating
                    completion:(BGSCallback)completion {
   [_reports dispatchPhase:BGSFlutterReportPhaseBefore
                    report:report
             isTerminating:isTerminating
-             completionAwaited:Bugsee.reportHandlerCompletionAwaited
+        completionAwaited:BGSFlutterReportCompletionAwaited([Bugsee class])
                completion:completion];
 }
 
@@ -171,7 +171,7 @@ static NSString *BGSFlutterStringOr(id value, NSString *fallback) {
   [_reports dispatchPhase:BGSFlutterReportPhaseAfter
                    report:report
             isTerminating:isTerminating
-             completionAwaited:Bugsee.reportHandlerCompletionAwaited
+        completionAwaited:BGSFlutterReportCompletionAwaited([Bugsee class])
                completion:completion];
 }
 

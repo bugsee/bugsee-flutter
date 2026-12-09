@@ -1,6 +1,6 @@
 # Bugsee Flutter SDK 10.x: project status
 
-The 7.x rewrite of `bugsee_flutter` (package version `10.0.0-dev.1`, unpublished) on `main` (formerly the `nextgen` branch, kept as the archive), plus the separate
+The 7.x rewrite of `bugsee_flutter` (package version `10.0.0-beta.1`, unpublished) on `main` (formerly the `nextgen` branch, kept as the archive), plus the separate
 `bugsee_flutter_feedback` package. **The implementation is feature complete and merged**; what remains is the owner's decisions, the
 known gaps below and the release itself. Sources: the wrapper workbook (`sdk/wrapper-workbook` in `bugsee/specs`, the authoritative
 order of work; how it is met: [doc/workbook-conformance.md](doc/workbook-conformance.md)), the wrapper, options, report and identity specs in the
@@ -27,7 +27,7 @@ Contents: [Status](#status) | [Decisions taken](#decisions-taken) | [Open decisi
 | Device verification harness (emulator and simulator) | Done, not in CI | [verification](doc/verification.md) |
 | Documentation pass, migration guide | Done (this pass) | [doc/README.md](doc/README.md) |
 | **Not exposed on purpose** | APM transactions and spans, the appearance system, `relaunch`, secure rectangles and activities (replaced by `BugseeSecureView`), `deleteCollectedDataOnDevice`, native views | [api-surface](doc/api-surface.md) |
-| **Not verified** | any physical device; iOS recovered crash reports and exception bundles (simulator limits); a valid token and the production backend | [verification](doc/verification.md) |
+| **Not verified** | the production backend; what a backend (apidev, 2026-11-23) made of the uploaded symbols and crashes: symbolication was read back by hand (apidev, 2026-11-24): Android and iOS native frames symbolicated, iOS Dart exceptions raw until bugsee-appserver#280 and bugsee-background-worker#182 are deployed; the harness's own read-back and its other later checks have never run on a device or backend, see scenario 11 | [verification](doc/verification.md) |
 
 ## Decisions taken
 
@@ -46,16 +46,17 @@ Contents: [Status](#status) | [Decisions taken](#decisions-taken) | [Open decisi
 | D11 | **One pub workspace, two packages published separately** (core first, then feedback), one committed `pubspec.lock` at the root with `--enforce-lockfile` in CI, a hosted (not path) constraint between them, lock-step versions | lets the feedback package depend on the core without a path dependency or overrides |
 | D12 | **A native wrapper replaced on identity refinement; process-wide stores outside it** (secure rectangles, lifecycle hub, view-hierarchy snapshot, network channel) | workbook 5.4.2 |
 | D13 | **Direct Interop is not used in 10.0** (the floor moved to Flutter 3.50 partly for it, D5): the bridge stays Pigeon over platform channels (D7). Pigeon's interop mode is preview and Kotlin-only on Android; the stable generators (JNIgen, FFIgen) work on our Java and Objective-C but a synchronous call cannot help the calls the SDK makes on the main thread. A candidate for the secure-rectangle store only, after a frame-capture measurement | [doc/direct-interop-spike.md](doc/direct-interop-spike.md) |
+| D14 | **The view-hierarchy walk is sliced after a quiet stretch, strictly consistent, with the unsliced walk as the floor** (issue #28; ported from the Unity SDK's sliced `vh` walk, bugsee-unity PR #286, with two deliberate differences: strict restart instead of weak consistency, and slices only in quiet stretches, never between frames). 1-4 ms slices (12% of a frame), a frame abandons the walk, three abandoned walks in a row give way to a walk in one piece; first snapshot, `busyCap`, retry and explicit capture stay in one piece | [doc/view-hierarchy.md](doc/view-hierarchy.md) "The sliced walk"; the gain in dropped frames is **not yet measured on a device** (a harness, `example/integration_test/view_hierarchy_slicing_timing_test.dart`, exists; the one attempt on 2026-11-23 stopped because the phone went offline over USB before install) |
 
 ## Open decisions for the owner
 
 1. **A 9.x compatibility layer** (D3): offer a `bugsee.dart`-style shim over the 10.x facade, or none. The migration guide is written for
    "none".
 2. **Whether to publish**, and when. Both native pins are stable releases now (Android 7.7.0, iOS 7.2.0; the iOS pin was `7.0.0-beta7`, then `7.0.0`, until then), so a stable
-   `10.0.0` is no longer blocked by a beta dependency; the choice between `10.0.0` and `10.0.0-dev.N` / `-beta` first is open.
+   `10.0.0` is no longer blocked by a beta dependency; **decided 2026-11-23: a beta first** (`10.0.0-beta.1`); the stable `10.0.0` follows the beta soak and the remaining device and backend verification.
 3. **pub.dev name and ownership.** `bugsee_flutter` exists on pub.dev (latest `9.0.4`, publisher `bugsee.com`), so 10.x continues that
    package. `bugsee_flutter_feedback` does not exist yet (checked 2026-10-22) and must be created under the same publisher.
-4. **Versioning of the first release**: `10.0.0` against `10.0.0-dev.1`. The versions in `pubspec.yaml` (both packages), `wrapper_identity.dart`,
+4. **Versioning of the first release**: `10.0.0-beta.1` first, `10.0.0` after the beta (was `10.0.0-dev.1`). The versions in `pubspec.yaml` (both packages), `wrapper_identity.dart`,
    the iOS `BGSFlutterWrapper.m` and `feedback_version.dart` must move together (a drift guard checks it).
 5. **The default branch.** Done 2026-11-23: `nextgen` was squash-merged into `main` (the repository requires linear history; `nextgen` stays as the archive of the
    per-change history), so `native-pins.yml` and Dependabot run on the rewrite (`.github/CI.md`, "Default branch"). The `release` branch is the 9.x line;
@@ -87,7 +88,11 @@ Other gaps, none with an issue:
   reports for native signals, Objective-C exceptions and a Swift trap; a `raise(7)`, which is SIGEMT on Darwin and not SIGBUS (10), left no report; SIGBUS itself is not yet measured on a device). The workbook's iOS recovery claims (off-main, capped,
   a late completion re-persists) were not measured.
 * The Gradle plugin 4.0.6 failure arm was not run; `optimizeExtensionsLoading=false` and the feedback safety-net path were not run.
-* A real token and the production backend: the harness uses a loopback stand-in; server-side symbolication was run offline with the
+* **End-to-end symbolication (2026-11-23/24, `doc/verification.md` scenario 11):** read back from apidev. Android (obfuscated release, R8): everything symbolicated, including the
+  Dart 3.14 stack. iOS: native crashes symbolicated; **Dart exceptions stay raw** because two ready records share the build-id UUID and the backend's batch lookup returned the
+  App dSYM (not the Dart `.symbols`): backend bug, fixes in review (bugsee-appserver#280, bugsee-background-worker#182), nothing to change in the wrapper. The tokens exist on
+  apidev only (production answers `ApplicationNotFoundError`), so the runs used apidev. Next step: re-run the iOS scenario once both fixes are deployed.
+* A production-backend run: not done (no production tokens); the harness otherwise uses a loopback stand-in; server-side symbolication was run offline with the
   backend's `dart_symbolize` (2026-11-18, `doc/exceptions.md`): it decodes the Android arm64 stack of a Dart 3.14 build only because the worker strips the
   stack's header (with the header it crashes, as Flutter 3.50's `flutter symbolize` does: `_kDartSnapshotText`, no `_kDartIsolateSnapshotInstructions`);
   its vendored `native_stack_traces` copy is from 2023 and needs a bump to 0.7.x to stop depending on that (owner: the backend; not changed here). A real iOS stack
@@ -103,7 +108,17 @@ Other gaps, none with an issue:
 
 ## Release checklist
 
-Nothing in this repository publishes, tags or deploys by itself; a maintainer does all of this by hand.
+Publishing is done by `.github/workflows/release.yml` when a maintainer pushes the tag (step 7); nothing else here publishes, and an agent
+never tags or publishes. The one-time setup (step 0) is by hand on pub.dev and GitHub.
+
+0. **One-time setup, before the first tag** (pub.dev and GitHub admin; the workflow cannot do it, see `.github/CI.md`, "Releases"):
+   - Publish the FIRST version of `bugsee_flutter_feedback` by hand (a new package cannot use automated publishing): from a clean checkout of
+     the release commit on Flutter 3.50.0, after the core is live, `scripts/publish_feedback.sh --publish`. Skip when it already exists.
+   - pub.dev, Admin tab of EACH package (`bugsee_flutter`, publisher bugsee.com, and `bugsee_flutter_feedback`): enable automated publishing from
+     GitHub Actions, repository `bugsee/bugsee-flutter`, tag pattern `v{{version}}`; tick "Require GitHub Actions environment" with `pub.dev`.
+   - GitHub, Settings, Environments: create `pub.dev` with required reviewers, and "deployment branches and tags" limited to the `v*` tags.
+   - GitHub, Settings, Rules, tags: a ruleset on `v*` so only maintainers can create tags and nobody can move or delete one.
+   - Rehearse: Actions, `release`, Run workflow, `dryRun` true (needs `release.yml` on the default branch). It runs the gate only (with the dry runs of both packages); the publish jobs run on a tag push only, so the first real run is the first time the environment approval, OIDC and the upload are exercised.
 
 1. **Decide** the open questions above (publish or not, name and publisher, the first version, the default branch).
 2. **Pins final.** If a native pin moves, edit `native-versions.json`, then run `dart scripts/sync_option_manifests.dart`, the two
@@ -114,7 +129,7 @@ Nothing in this repository publishes, tags or deploys by itself; a maintainer do
    `feedback_version.dart` (Android's wrapper version is generated from `pubspec.yaml` into `BuildConfig`); add the `## <version>` entry at the top of both `CHANGELOG.md` files (the tests require it to be the pubspec version).
 4. **Verify on real hardware** at least one Android and one iOS device (the harness: `doc/verification.md`; iOS recovery and exception bundles
    need a device), then update `doc/verification.md`.
-5. **CI green** on the release commit: `format`, codegen checks, `analyze + test` on the floor and stable legs, `build apk`, `pub publish dry-run`, `ci-ok`.
+5. **CI green** on the release commit: `format`, codegen checks, `analyze + test` on the floor and stable legs, `build apk`, `pub publish dry-run`, `pana` (the pub.dev score: `scripts/pana_check.sh .`; every section full, the dependencies section may lose 10), `ci-ok`.
 6. **Dry runs, clean tree, Flutter 3.50.0** (the floor):
    ```sh
    flutter pub get --enforce-lockfile
@@ -122,9 +137,11 @@ Nothing in this repository publishes, tags or deploys by itself; a maintainer do
    scripts/publish_feedback.sh                # the feedback package: a dry run by default, then the archive check
    flutter pub publish --to-archive=/tmp/core.tar.gz && scripts/check_pub_archive.sh /tmp/core.tar.gz
    ```
-7. **Publish in order:** the core first (`flutter pub publish` from the repository root), wait until it is live on pub.dev, then the feedback package
-   (`scripts/publish_feedback.sh --publish`, which refuses a dirty tree and publishes from a copy of the tracked files).
-8. **Tag** the release commit (`v<version>`, the form the 9.x tags use) and write the GitHub release notes from the CHANGELOG.
+7. **Tag and let the workflow publish.** On `main`, with `ci-ok` green on the release commit, push the tag `v<version>` (the form the 9.x tags use;
+   `git tag -s v<version> && git push origin v<version>`). `release.yml` runs the gate, waits for the `pub.dev` environment approval, publishes the
+   core, waits until it is live, then publishes the feedback package. Manual fallback if the workflow cannot be used: the core first (`flutter pub
+   publish` from the repository root), wait until it is live on pub.dev, then `scripts/publish_feedback.sh --publish`.
+8. **Release notes.** Write the GitHub release for the tag from the CHANGELOG.
 9. **After:** check the pub.dev pages (README rendering, scores, the Platforms and SDK tabs), install from pub.dev into a clean app on both platforms,
    and make `main` hold the release (see open decision 5).
 
@@ -177,6 +194,7 @@ Facts worth keeping from the work (each is in the doc named):
   (`capture.video.adaptive`, `config.max-data-size`). Moving the iOS pin to 7.0.0 (manifest of 2026-10-30) changed that: iOS gained
   `config.max-pending-reports` and `config.max-pending-report-age` (now 72 options, 71 public, 51 shared) and its `config.max-data-size` default went
   from 50 to 150 (as Android), so only `capture.video.adaptive` still differs.
+  Re-run 2026-11-27 at the current pins (Android `v7.6.1`, iOS `origin/release@b65bdca06` = 7.1.0): the vendored manifests equal the CDN files (`sync_option_manifests.dart --check`) and the source (`verify_option_manifests.dart`: Android 85 public keys, iOS 71), `extract_option_docs.dart --check` is current, the generated files are current; 88 / 72 options in all, one default difference between the platforms (`capture.video.adaptive`, reviewed), no key or default changed from 7.6.0. The report-enum and `vh` fixtures were not re-extracted: none of the source files they read changed between `v7.6.0` and `v7.6.1`.
 * **Pre-existing, worked around:** `flutter build ios --simulator` fails on Flutter 3.41 / Xcode 27.1 (an order-sensitive architecture check); the harness
   builds with `--config-only` plus `xcodebuild` for one simulator.
 

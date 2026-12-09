@@ -1,16 +1,17 @@
 # CI/CD
 
-Nothing here publishes, tags or deploys. Releases to pub.dev are a separate, human-run
-step (PLAN.md, "Release checklist"). All workflows except `claude-review.yml` (owned by the org's shared workflow, which needs
-`pull-requests`/`issues` write, `id-token` write and a secret) use `permissions: contents: read`
-and checkout with `persist-credentials: false`.
+Only `release.yml` publishes (pub.dev, on a pushed version tag; see "Releases" below). Nothing else here publishes, tags or
+deploys. All workflows except `claude-review.yml` (owned by the org's shared workflow, which needs
+`pull-requests`/`issues` write, `id-token` write and a secret) use top-level `permissions: contents: read`
+and checkout with `persist-credentials: false`; the one other permission is `id-token: write` on the two publishing jobs of `release.yml`.
 
 ## Workflows
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | PR, push to `main` | Format, bridge and option codegen, analyze + test + iOS build, Android APK build, `pub publish --dry-run`, and the aggregate `ci-ok` |
+| `ci.yml` | PR, push to `main` | Format, bridge and option codegen, analyze + test + iOS build, Android APK build, `pub publish --dry-run`, the `pana` score, and the aggregate `ci-ok` |
 | `native-pins.yml` | weekly (Mon 06:17 UTC), manual | Verifies the pins in `native-versions.json` still exist upstream, and that the vendored option manifests are still the SDKs' published ones (`dart scripts/sync_option_manifests.dart --check`). Network checks live only here, never in PR CI |
+| `release.yml` | push of a tag `v<version>`, manual (always a dry run) | The release: gate, then publish `bugsee_flutter`, then `bugsee_flutter_feedback`, to pub.dev with OIDC. See "Releases" |
 | `claude-review.yml` | PR opened / updated | Calls the shared org review workflow. Advisory; do not require it (needs an org secret, unavailable to fork PRs). Do not edit it here |
 
 ### `ci.yml` jobs and check names
@@ -23,6 +24,7 @@ and checkout with `persist-credentials: false`.
 | `test` | `analyze + test + ios build (floor)`, `analyze + test + ios build (stable)` | macOS | `flutter analyze`, `flutter test`, the same two in `packages/bugsee_flutter_feedback`, the example's iOS build (it uses both packages), and on the stable leg the XCTest of both iOS wrapper-test packages (`test/feedback_package_drift_test.dart` guards what must agree across the packages) (includes the option registry/parity tests and the drift guards, among them `test/secure_rects_drift_test.dart` for the constants the secure-rectangle store repeats in Java and Objective-C, and `test/report_handlers_drift_test.dart` / `test/report_enum_parity_test.dart` for the report pipeline and the report enums, which read `test/fixtures/report_enums.json`, `test/facade_drift_test.dart` for the failure codes, attribute limits and breadcrumb names the facade repeats in Dart/Java/Objective-C, `test/exceptions_drift_test.dart` for the exception carrier's name and limits and which SDK call each path makes, `test/exceptions_worker_contract_test.dart` (the worker's routing/parsing rules replayed on real captured entries), and `test/logs_drift_test.dart` for the log wire (`test/fixtures/log_wire.json`) and the source-attribution rules, `test/log_pipeline_test.dart` / `log_capture_test.dart` / `logs_facade_test.dart` (hooks, pipeline, runtime), and `test/network_drift_test.dart` for the network wire vocabulary (`test/fixtures/network_wire.json`) the capture repeats in Dart/Java/Objective-C and the option keys it reads (against the vendored manifests), `test/http_capture_test.dart` / `http_capture_fake_test.dart` / `network_pipeline_test.dart` / `network_service_test.dart` / `network_facade_test.dart` / `body_capture_test.dart` (real local `HttpServer`s, no network), `test/public_api_test.dart`, which pins the exported symbols and `Bugsee`'s members so an accidental export fails, `test/view_hierarchy_drift_test.dart` for the managed view hierarchy: the `vh` type and budgets read from SDK source into `test/fixtures/data_requests.json` by `scripts/extract_data_requests.dart`, the answer path never blocking, one place converting units, the builder reading no text), debug iOS build with SwiftPM, and (stable leg only) the XCTests of the Objective-C wrapper target via `xcodebuild test` on a simulator in `ios/wrapper_tests`. macOS is required: SwiftPM and the simulator only exist there |
 | `build-android` | `build apk (floor)`, `build apk (stable)` | ubuntu | Debug APK of the example app (both packages), then the JUnit tests of both plugins (`:bugsee_flutter:testDebugUnitTest :bugsee_flutter_feedback:testDebugUnitTest`). Frees runner disk first (otherwise "No space left on device") |
 | `publish-check` | `pub publish dry-run` | ubuntu | Runs on the floor Flutter, for BOTH packages: the root, whose archive (`flutter pub publish --to-archive`) is then listed by `scripts/check_pub_archive.sh` and fails on the sibling, any `pigeons/` or `wrapper_tests` tree, `local.properties`, `*.iml`, logs, build output or a lock file; then `scripts/publish_feedback.sh` (a dry-run of the sibling, with the same archive check, from a copy of the workspace made from the TRACKED files only (never the working tree: outside git pub no longer applies the root `.gitignore`, so untracked editor/build files would be published) without `.git`: pub applies every `.pubignore` between the git root and the package, so the root's `/packages/` rule hides the sibling when it is published from its own directory here). Package validity only. Fails on warnings (e.g. CHANGELOG missing the pubspec version, dirty git tree). Never uploads, needs no credentials |
+| `pana` | `pana (pub.dev score)` | ubuntu | Scores the CORE the way pub.dev does (`scripts/pana_check.sh`, the floor Flutter). pana and everything it resolves are pinned by the committed `tools/pana/pubspec.lock` (`dart pub get --enforce-lockfile`; raise pana by editing `tools/pana/pubspec.yaml`, running `dart pub get` and committing both). The verdict is per section from pana's JSON: every section must be full, except the dependencies section, which may lose `PANA_DEPENDENCY_ALLOWANCE` points (default 10: "all dependencies on their latest version" moves when a dependency publishes, which no commit of ours causes); a loss anywhere else fails whatever the dependencies scored, and the sections that lost points are printed. 160/160 today. What stays unpinned: the pub.dev data pana reads (latest versions, advisories) and the SDK. The feedback package cannot be scored here: pana resolves its core dependency from pub.dev, so `release.yml` scores it after the core is live |
 | `ci-ok` | `ci-ok` | ubuntu | `if: always()`; fails unless every job above succeeded (failed, cancelled and skipped needed jobs all fail it). Deliberately not `!cancelled()`: that would skip `ci-ok` on a cancelled run, and a skipped required check counts as passing |
 
 Concurrency: PR runs of the same ref cancel superseded (running or pending) runs; every
@@ -113,7 +115,7 @@ The repository is a pub workspace: the root `pubspec.yaml` lists `packages/bugse
 `flutter pub get` at the root resolves all three (one lock file at the root, COMMITTED, so CI and the example build resolve the same versions every run and a transitive release cannot break a job without a diff; the example has no lock of its own; `.pubignore` keeps it out of the published archive). Every `flutter pub get` in `ci.yml` is `--enforce-lockfile` (the floor legs of the two matrices, and the single-leg jobs, which run on the floor); the stable legs may move. To change a dependency: `flutter pub get` on the floor Flutter (3.50.0) and commit `pubspec.lock`.
 The feedback package depends on `bugsee_flutter` by a hosted constraint that resolves to the sibling inside the workspace. They are
 published separately and in order (core, then feedback); both dry-runs are in `publish-check`. The package-local checks run
-inside the existing jobs (no job was added, so the `ci-ok` aggregate and the branch protection need no change).
+inside the existing jobs (no job was added for it; the one new job, `pana`, scores the core and is in the `ci-ok` aggregate, so the branch protection needs no change).
 
 ## iOS wrapper tests
 
@@ -141,6 +143,34 @@ superseded PR runs are cancelled. The Android repo uses a single shared self-hos
 for its CI (see `bugsee/bugsee-android` `.github/CI.md`); this repo does not, so it
 neither competes for that slot nor inherits its dirty workspace. Moving the iOS leg there
 is possible later, but only after SwiftPM and Xcode availability on it are confirmed.
+
+## Releases
+
+`release.yml` publishes BOTH packages from one tag, in lock-step (the same version in both pubspecs). The tag form is `v<version>`
+(`v10.0.0`, `v10.0.0-beta.1`; the form the 9.x tags use). pub.dev needs a tag pattern with `{{version}}`: `v{{version}}` for each package, and the
+workflow's `on.push.tags` matches it. Authentication is pub.dev's automated publishing (GitHub OIDC, [dart.dev docs](https://dart.dev/tools/pub/automated-publishing)):
+no secret exists. pub.dev accepts it only from a run triggered by a TAG PUSH, so `workflow_dispatch` (input `dryRun`, default true; false is refused
+in the first step) runs the `gate` only (it includes the dry runs of both packages and prints what pub.dev has); the publish jobs do not run, so the environment's tag rule never sees a branch.
+
+| Job | Needs | Permissions | What it does |
+|---|---|---|---|
+| `gate` | | `contents: read`, `checks: read` | The tag's commit is reachable from `origin/main`; `scripts/check_release.sh` (tag == both pubspec versions == both CHANGELOG top entries; the wrapper identity, the feedback lower bound and the pins are compared by the `flutter test` below); a successful `ci-ok` check run exists on the commit (so the iOS and Android builds were green); then on the floor Flutter: format, both Pigeon checks, the option registry check, `flutter analyze` and `flutter test` (root and feedback package), `flutter pub publish --dry-run`, the core archive through `scripts/check_pub_archive.sh`, `scripts/publish_feedback.sh` (dry run) and the pana score of the core (`scripts/pana_check.sh .`). Holds no token and no environment |
+| `publish-core` | `gate`; tag push only | `contents: read`, `id-token: write`; `environment: pub.dev` | `dart-lang/setup-dart` (it exchanges the runner's OIDC token for the pub.dev credential, `PUB_TOKEN`; `subosito/flutter-action` does not), then `flutter pub publish --force` of `bugsee_flutter` (skipped when that version is already live: a re-run is safe) |
+| `publish-feedback` | `gate`, `publish-core`; tag push only | the same; same environment | Waits (`scripts/pub_dev_status.sh wait`, 20 minutes) until the core version is live on pub.dev, then the pana score of the feedback package (`scripts/pana_check.sh packages/bugsee_flutter_feedback`: below the bar it stops this package before anything is uploaded), then `dart-lang/setup-dart` (the credential is short-lived, so it is minted after the wait), then `scripts/publish_feedback.sh --publish --yes`: it refuses a dirty tree and publishes from a copy of the TRACKED files (see its header). Skipped with a warning and a step summary when the package does not exist on pub.dev yet (below); skipped when that version is live |
+
+- **Concurrency.** Tag pushes share the group `release`, never cancelled: a running release finishes first. GitHub keeps one running and ONE pending run per group, so a third tag push replaces the pending one (re-push it). A rehearsal has a group of its own (`release-dry-<run id>`) and cannot displace a release.
+- **The checked commit is the published one.** The publish jobs check out `github.sha`, not the tag's current target, so a tag moved after the gate publishes nothing unchecked.
+- **First version of the feedback package.** pub.dev can enable automated publishing only for a package that already exists, so the very first version
+  of `bugsee_flutter_feedback` is published by hand once (PLAN.md, release checklist). Until then `publish-feedback` publishes nothing and says so
+  (the core is already out by then). After the manual publish and enabling automated publishing, the next tag publishes it.
+- **Guards.** `test/native_versions_test.dart` ("workflows"): only `release.yml` publishes; a publishing job is under `environment: pub.dev`,
+  holds `id-token: write`, needs `gate`, and publishes in a step that runs on a tag push only; `id-token: write` appears nowhere else (mutation
+  tests show each break failing); the gate repeats `ci.yml`'s format and codegen commands. `test/release_scripts_test.dart` runs both scripts
+  (the pub.dev one against a local server). `scripts/pub_dev_status.sh` treats anything but 200/404 as an error, never as "not there".
+- **Manual fallback.** From a clean checkout of the tag on the floor Flutter: `flutter pub publish` for the core, wait until it is live, then
+  `scripts/publish_feedback.sh --publish`. Never from an agent.
+
+Maintainer setup (nothing here applies it): see the PR description of the release pipeline and PLAN.md, release checklist step 7.
 
 ## Default branch
 

@@ -224,7 +224,7 @@
   [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                     report:_handlerReport
              isTerminating:NO
-              completionAwaited:YES
+         completionAwaited:YES
                 completion:^{
                   self->_completions++;
                 }];
@@ -352,7 +352,7 @@
   [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                     report:raising
              isTerminating:NO
-              completionAwaited:YES
+         completionAwaited:YES
                 completion:^{
                   self->_completions++;
                 }];

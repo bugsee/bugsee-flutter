@@ -7,7 +7,7 @@ It wraps the native Bugsee 7.x SDKs (it is not a reimplementation), so a report 
 native app produces, plus what only Dart can see: the widget tree, `dart:io` network traffic, `print` output and Dart
 errors.
 
-> **Version 10.0.0-dev.1, not published yet.** This is a clean rewrite for the 7.x native SDKs and a **breaking change from
+> **Beta, published on pub.dev as a prerelease.** This is a clean rewrite for the 7.x native SDKs and a **breaking change from
 > 9.x**: see [doc/migration-from-9x.md](doc/migration-from-9x.md). Whether a 9.x compatibility layer is offered has not been
 > decided. Everything below was verified on Android emulators and iOS simulators; physical devices (an Android 14 phone, an iPhone XS, an iPhone 16 Pro)
 > ran only part of the integration tests, with some failures and unverified reports (see [Platform support and limits](#platform-support-and-limits)).
@@ -17,7 +17,7 @@ errors.
 | | |
 |---|---|
 | Flutter / Dart | 3.50.0 or newer / 3.14 or newer |
-| Android | `minSdk` 21; JDK 17 or 21 for the build (what CI runs and the SDK documents; the example also built a debug APK with JDK 25 on Gradle 9.3.1, measured, not a supported set); the Bugsee Gradle plugin **4.1.1** (mandatory, see below) |
+| Android | `minSdk` 21; JDK 17 or 21 for the build (what CI runs and the SDK documents; the example also built a debug APK with JDK 25 once, on Gradle 9.3.1, measured, not a supported set); Android Gradle Plugin 9 with the Gradle it needs: keep what `flutter create` of 3.50 generates (AGP 9.3.1, Gradle 9.5.0; Flutter 3.50 knows AGP up to 9.4), see below; the Bugsee Gradle plugin **4.1.1** (mandatory, see below) |
 | iOS | 15.0 or newer; Swift Package Manager only (no CocoaPods: Bugsee publishes no pod and this plugin has no podspec) |
 | Native SDKs | Android `7.7.0`, iOS `7.2.0` (pinned in [`native-versions.json`](native-versions.json)) |
 | Not covered | web, desktop (the calls do nothing there), tvOS, visionOS, the Android leak module |
@@ -29,22 +29,24 @@ Plugin 9 and `material_ui`. The plugin is also SwiftPM-only, so `flutter pub get
 
 ```yaml
 dependencies:
-  bugsee_flutter: ^10.0.0-dev.1
+  bugsee_flutter: ^10.0.0-beta.1
 ```
 
-That resolves once the version is published. **Until then**, depend on the repository (checked with Flutter 3.50.0):
+A prerelease is not selected by a plain `^9.0.0` or by `flutter pub add bugsee_flutter` while a stable 9.x exists: ask for it
+explicitly, as above (`flutter pub add bugsee_flutter:^10.0.0-beta.1`).
+
+The feedback package (below) is not on pub.dev yet. Until it is, add it from the repository tag, next to the hosted core (no
+`dependency_overrides:` needed):
 
 ```yaml
 dependencies:
-  bugsee_flutter:
+  bugsee_flutter: ^10.0.0-beta.1
+  bugsee_flutter_feedback:
     git:
       url: https://github.com/bugsee/bugsee-flutter.git
-      ref: main
+      path: packages/bugsee_flutter_feedback
+      ref: v10.0.0-beta.1
 ```
-
-The feedback package (below) needs its own git entry (`path: packages/bugsee_flutter_feedback`, same `url` and `ref`) **and** a
-`dependency_overrides:` entry for `bugsee_flutter` with the same git source, because its hosted constraint on the core cannot resolve
-while the core is unpublished.
 
 ### Android
 
@@ -54,7 +56,7 @@ while the core is unpublished.
    ```kotlin
    plugins {
        id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-       id("com.android.application") version "9.1.1" apply false   // Flutter 3.50 requires AGP 9
+       id("com.android.application") version "9.3.1" apply false   // what the Flutter 3.50 template generates (AGP 9); keep your own version
        id("com.bugsee.android.gradle") version "4.1.1" apply false   // the version this release is tested with
    }
    ```
@@ -68,6 +70,9 @@ while the core is unpublished.
        id("com.bugsee.android.gradle")
    }
    ```
+
+   This package asks nothing of the AGP and Gradle versions beyond what Flutter 3.50 itself supports: do not change your app's pair for it (an AGP needs a minimum
+   Gradle: 9.3 needs 9.5.0, 9.5 needs 9.6.0). The pair the example app builds with in CI (`example/android`) is only what is tested here, not a requirement.
 
    (Groovy: `id 'com.bugsee.android.gradle' version '4.1.1' apply false` in `settings.gradle`, `id 'com.bugsee.android.gradle'` in `app/build.gradle`.)
 
@@ -365,7 +370,13 @@ every build you ship.
 | iOS native frames (the app, `Flutter.framework`) | the build's dSYMs | **manual in a Flutter app**: a Run Script phase after "Embed Frameworks" running `bugsee-cli xcode upload-dsyms --app-token "$BUGSEE_APP_TOKEN"` ([Bugsee CLI, Xcode](https://docs.bugsee.com/cli/xcode/)), or `bugsee-cli debug-files upload <archive>/dSYMs --type dsym --version <v> --build <n>` in CI; with Xcode 15 and newer set `ENABLE_USER_SCRIPT_SANDBOXING = NO` on the target; `$BUGSEE_APP_TOKEN` must exist in the script's environment (a user-defined build setting of the target named `BUGSEE_APP_TOKEN` does that), and the CLI fails the build, exit code 20, when it is missing or empty |
 
 Dart symbols and iOS dSYMs are not uploaded for you by this package: nothing in a Flutter build calls the Bugsee uploader. The iOS
-row is taken from Bugsee's CLI documentation and has not been measured with a Flutter build here.
+dSYM upload was run once with a Flutter build (an iPhone XS, apidev, `doc/verification.md` scenario 11).
+
+**Known issue, iOS Dart frames.** On iOS the Dart `app.ios-arm64.symbols` file and the `App.framework` dSYM carry the same UUID. When both
+are uploaded (the flow above), the backend currently may pick the dSYM, which has no Dart information, and leave the Dart frames of an
+obfuscated build raw (`_kDartSnapshotText+0x...`) while the issue is `ready`. Fixes are in review (bugsee-appserver#280,
+bugsee-background-worker#182); until they are deployed, expect this. Native iOS frames and everything on Android were symbolicated in the same
+run. Uploading only the `.symbols` file may avoid it; that was not tried. This note goes away once the fixes are deployed and the run is repeated.
 
 ## Privacy model
 

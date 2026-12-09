@@ -17,6 +17,68 @@
 @implementation BGSManualTask
 @end
 
+/// Stand-ins for the SDK's `Bugsee` class: one that answers `+reportHandlerCompletionAwaited`
+/// (an SDK with bugsee-cocoa#355) and one that does not (up to iOS SDK 7.1.0).
+static BOOL gAnsweringSdkAwaits;
+
+@interface BGSFlutterAnsweringSdk : NSObject
+@end
+@implementation BGSFlutterAnsweringSdk
++ (BOOL)reportHandlerCompletionAwaited {
+  return gAnsweringSdkAwaits;
+}
+@end
+
+@interface BGSFlutterSilentSdk : NSObject
+@end
+@implementation BGSFlutterSilentSdk
+@end
+
+/// The right name, the wrong type: calling it as a BOOL getter would be undefined behaviour.
+@interface BGSFlutterWronglyTypedSdk : NSObject
+@end
+@implementation BGSFlutterWronglyTypedSdk
++ (NSNumber *)reportHandlerCompletionAwaited {
+  return @NO;
+}
+@end
+
+/// The last iOS SDK that does not answer `+reportHandlerCompletionAwaited`: live handlers on main.
+static NSString *const kLastIosSdkWithoutTheAnswer = @"7.1.0";
+
+/// Whether `version` is after `base`, by MAJOR.MINOR.PATCH only: a prerelease counts as its
+/// version (7.2.0-beta1 as 7.2.0), so the comparison never depends on how a suffix sorts.
+static BOOL VersionIsAfter(NSString *version, NSString *base) {
+  NSArray<NSString *> *(^core)(NSString *) = ^NSArray<NSString *> *(NSString *v) {
+    return [[v componentsSeparatedByString:@"-"].firstObject componentsSeparatedByString:@"."];
+  };
+  NSArray<NSString *> *a = core(version);
+  NSArray<NSString *> *b = core(base);
+  for (NSUInteger i = 0; i < MAX(a.count, b.count); i++) {
+    const NSInteger x = i < a.count ? a[i].integerValue : 0;
+    const NSInteger y = i < b.count ? b[i].integerValue : 0;
+    if (x != y) {
+      return x > y;
+    }
+  }
+  return NO;
+}
+
+/// Async and waited for: a `dispatch_sync` runs its block on the calling thread, main here.
+static BOOL AwaitedOffMain(Class sdk) {
+  __block BOOL awaited = YES;
+  __block BOOL wasMain = YES;
+  dispatch_semaphore_t done = dispatch_semaphore_create(0);
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+    wasMain = NSThread.isMainThread;
+    awaited = BGSFlutterReportCompletionAwaited(sdk);
+    dispatch_semaphore_signal(done);
+  });
+  dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+  NSCAssert(!wasMain, @"AwaitedOffMain ran on main");
+  return awaited;
+}
+
 @interface BGSFlutterReportHandlerPipelineTests : XCTestCase
 @end
 
@@ -99,11 +161,11 @@
   }
 }
 
-- (void)dispatch:(BGSFlutterReportPhase)phase terminating:(BOOL)terminating main:(BOOL)main {
+- (void)dispatch:(BGSFlutterReportPhase)phase terminating:(BOOL)terminating awaited:(BOOL)awaited {
   [_pipeline dispatchPhase:phase
                     report:_report
              isTerminating:terminating
-              completionAwaited:main
+         completionAwaited:awaited
                 completion:^{
                   @synchronized(self) {
                     self->_completions++;
@@ -132,7 +194,7 @@
 #pragma mark - exactly once, on every path
 
 - (void)testDartCompletingRunsTheCompletionOnce {
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   XCTAssertEqual(_completions, 0u, @"the SDK is waiting for us; nothing has completed yet");
   BGSFlutterReportRequest *request = [self delivered];
   XCTAssertTrue([_pipeline completeHandle:request.handle]);
@@ -144,7 +206,7 @@
 }
 
 - (void)testTheDeadlineCompletesWhenDartNeverReplies {
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:YES];
   [self delivered];
   XCTAssertEqual(_completions, 0u);
   [self fireDueEvenIfCancelled:NO];
@@ -154,7 +216,7 @@
 }
 
 - (void)testALateReplyAfterTheDeadlineDoesNothing {
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:YES];
   BGSFlutterReportRequest *request = [self delivered];
   [self fireDueEvenIfCancelled:NO];
   XCTAssertEqual(_completions, 1u);
@@ -163,7 +225,7 @@
 }
 
 - (void)testAnUnreachableDartCompletesAtOnce {
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   [self delivered];
   _unreachable.firstObject();
   XCTAssertEqual(_completions, 1u);
@@ -174,20 +236,20 @@
 
 - (void)testASinkThatThrowsCompletesAtOnce {
   _sinkThrows = YES;
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   [self drainPlatform];
   XCTAssertEqual(_completions, 1u);
 }
 
 - (void)testASchedulerThatThrowsCompletesAtOnceAndLeavesNoLiveProxy {
   _schedulerThrows = YES;
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   XCTAssertEqual(_completions, 1u);
   XCTAssertNil([_pipeline reportForHandle:@"rh-1"]);
 }
 
 - (void)testDetachingTheEngineCompletesWhatWasHandedToIt {
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   [self delivered];
   [_pipeline detachOwner:_owner];
   XCTAssertEqual(_completions, 1u);
@@ -196,7 +258,7 @@
 }
 
 - (void)testADetachBeforeTheRequestReachedDartSkipsDelivery {
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   [_pipeline detachOwner:_owner];
   [self drainPlatform];
   XCTAssertEqual(_completions, 1u);
@@ -208,7 +270,7 @@
   [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                     report:nil
              isTerminating:NO
-              completionAwaited:YES
+         completionAwaited:YES
                 completion:^{
                   n++;
                 }];
@@ -221,14 +283,14 @@
   [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                     report:_report
              isTerminating:YES
-              completionAwaited:YES
+         completionAwaited:YES
                 completion:^{
                   [NSException raise:NSInternalInconsistencyException format:@"sdk fault"];
                 }];
   [_pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                     report:_report
              isTerminating:NO
-              completionAwaited:YES
+         completionAwaited:YES
                 completion:^{
                   [NSException raise:NSInternalInconsistencyException format:@"sdk fault"];
                 }];
@@ -239,8 +301,8 @@
 #pragma mark - when Dart is not asked
 
 - (void)testTerminatingNeverReachesDartNorTouchesTheReport {
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:YES main:YES];
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:YES main:NO];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:YES awaited:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:YES awaited:NO];
   XCTAssertEqual(_completions, 2u);
   XCTAssertEqual(_tasks.count, 0u);
   XCTAssertEqual(_platformQueue.count, 0u);
@@ -250,8 +312,8 @@
 
 - (void)testNoRegisteredHandlerCompletesAtOnceWithoutWaiting {
   [_pipeline setPhasesForOwner:_owner before:NO after:NO];
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:NO];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:NO];
   XCTAssertEqual(_completions, 2u);
   XCTAssertEqual(_tasks.count, 0u);
   XCTAssertEqual(_platformQueue.count, 0u);
@@ -259,16 +321,16 @@
 
 - (void)testOnlyTheRegisteredPhaseReachesDart {
   [_pipeline setPhasesForOwner:_owner before:NO after:YES];
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   XCTAssertEqual(_completions, 1u);
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:YES];
   XCTAssertEqual(_completions, 1u);
   XCTAssertTrue([self delivered].after);
 }
 
 - (void)testNoAttachedDartCompletesAtOnce {
   [_pipeline detachOwner:_owner];
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   XCTAssertEqual(_completions, 1u);
 }
 
@@ -276,7 +338,7 @@
   // 7.2.3: type + isTerminating say nothing about recovery. A crash-typed report is delivered
   // like any other, with its type passed through verbatim.
   _report.fakeType = @"crash";
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:NO];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:NO];
   XCTAssertEqualObjects([self delivered].type, @"crash");
   XCTAssertEqual(_completions, 0u);
 }
@@ -284,7 +346,7 @@
 #pragma mark - the deadline is inside the SDK's
 
 - (void)testTheLiveDeadlineIsInsideTheSdksThirtySeconds {
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   XCTAssertEqual(_tasks.count, 1u);
   XCTAssertEqual(_tasks.firstObject.delayMs, 20000);
   XCTAssertLessThan(_tasks.firstObject.delayMs, BGSFlutterReportSdkLiveHandlerTimeoutMs);
@@ -292,9 +354,9 @@
 }
 
 - (void)testTheRecoveryDeadlineIsInsideTheSdksBoundedCap {
-  // Completion not awaited (recovery): the SDK waits 3 s for the handler to return and does not wait for the
+  // Recovery: the SDK waits 3 s for the handler to return and does not wait for the
   // completion; a late completion re-persists the report. Ours is inside the cap.
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:NO];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:NO];
   XCTAssertEqual(_tasks.firstObject.delayMs, 2000);
   XCTAssertLessThan(_tasks.firstObject.delayMs, BGSFlutterReportSdkBoundedCapMs);
   XCTAssertEqual(BGSFlutterReportDeadlineMs(YES), BGSFlutterReportLiveDeadlineMs);
@@ -304,13 +366,82 @@
 - (void)testALateCompletionAfterTheRecoveryCapStillRunsTheCompletionOnce {
   // The SDK re-persists the report when a late completion arrives. Ours must run it exactly
   // once however late: here the deadline came first and Dart's reply after.
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:NO];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:NO];
   BGSFlutterReportRequest *request = [self delivered];
   [self fireDueEvenIfCancelled:NO];
   XCTAssertEqual(_completions, 1u);
   XCTAssertFalse([_pipeline completeHandle:request.handle]);
   XCTAssertEqual(_completions, 1u);
   XCTAssertNil([_pipeline reportForHandle:request.handle]);
+}
+
+#pragma mark - which path it is: the SDK's answer, or the thread on an SDK without one
+
+/// An SDK with bugsee-cocoa#355 calls live handlers on its own queue, not main, and says which
+/// path a call is on. Its answer is taken whatever the thread.
+- (void)testAnSdkThatAnswersIsAskedWhateverTheThread {
+  XCTAssertTrue(BGSFlutterReportSdkAnswersCompletionAwaited([BGSFlutterAnsweringSdk class]));
+  gAnsweringSdkAwaits = YES;
+  XCTAssertTrue(BGSFlutterReportCompletionAwaited([BGSFlutterAnsweringSdk class]));
+  XCTAssertTrue(AwaitedOffMain([BGSFlutterAnsweringSdk class]), @"live, on the SDK's handler queue");
+  gAnsweringSdkAwaits = NO;
+  XCTAssertFalse(BGSFlutterReportCompletionAwaited([BGSFlutterAnsweringSdk class]),
+                 @"not awaited, even on main");
+  XCTAssertFalse(AwaitedOffMain([BGSFlutterAnsweringSdk class]));
+}
+
+/// Up to iOS SDK 7.1.0 the SDK says nothing, and calls live handlers on main and recovery ones
+/// off it.
+- (void)testAnSdkWithoutTheAnswerIsReadByTheThread {
+  XCTAssertFalse(BGSFlutterReportSdkAnswersCompletionAwaited([BGSFlutterSilentSdk class]));
+  XCTAssertFalse(BGSFlutterReportSdkAnswersCompletionAwaited(Nil));
+  XCTAssertTrue(BGSFlutterReportCompletionAwaited([BGSFlutterSilentSdk class]));
+  XCTAssertFalse(AwaitedOffMain([BGSFlutterSilentSdk class]));
+  XCTAssertTrue(BGSFlutterReportCompletionAwaited(Nil));
+  XCTAssertFalse(AwaitedOffMain(Nil));
+}
+
+/// A method by that name that is not a BOOL getter (here it returns an object) is not called: it
+/// counts as no answer, and the thread answers.
+- (void)testAMethodByThatNameThatIsNotABoolGetterIsNoAnswer {
+  XCTAssertFalse(BGSFlutterReportSdkAnswersCompletionAwaited([BGSFlutterWronglyTypedSdk class]));
+  XCTAssertTrue(BGSFlutterReportCompletionAwaited([BGSFlutterWronglyTypedSdk class]));
+  XCTAssertFalse(AwaitedOffMain([BGSFlutterWronglyTypedSdk class]));
+}
+
+- (void)testVersionsCompareByTheirNumbers {
+  XCTAssertTrue(VersionIsAfter(@"7.2.0", @"7.1.0"));
+  XCTAssertTrue(VersionIsAfter(@"7.1.1", @"7.1.0"));
+  XCTAssertTrue(VersionIsAfter(@"7.10.0", @"7.9.0"));
+  XCTAssertTrue(VersionIsAfter(@"7.2.0-beta1", @"7.1.0"));
+  XCTAssertFalse(VersionIsAfter(@"7.1.0", @"7.1.0"));
+  XCTAssertFalse(VersionIsAfter(@"7.1.0-beta2", @"7.1.0"), @"a prerelease counts as its version");
+  XCTAssertFalse(VersionIsAfter(@"7.0.1", @"7.1.0"));
+}
+
+/// The pin bump's tripwire. The SDK is asked by selector NAME and type, so nothing else notices if
+/// it names or types the property differently: live reports would quietly fall back to the
+/// thread, which on such an SDK says "recovery" and gives Dart 2 s instead of 20. If this fails
+/// on a pin bump: an SDK that still calls live handlers on main (a 7.1.x patch, say) moves
+/// `kLastIosSdkWithoutTheAnswer` up; one that renamed or retyped the property needs
+/// `BGSFlutterReportCompletionAwaited` changed to match.
+- (void)testThePinnedSdkAnswersExactlyWhenItIsAfterTheLastOneWithoutTheAnswer {
+  NSString *root = @__FILE__;
+  for (int i = 0; i < 5; i++) {  // Tests/BugseeFlutterWrapperTests/<file> under ios/wrapper_tests
+    root = root.stringByDeletingLastPathComponent;
+  }
+  NSData *data = [NSData dataWithContentsOfFile:[root stringByAppendingPathComponent:@"native-versions.json"]];
+  XCTAssertNotNil(data, @"native-versions.json under %@", root);
+  NSString *pin = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil][@"ios"][@"sdk"];
+  XCTAssertNotNil(pin);
+  Class sdk = NSClassFromString(@"Bugsee");
+  XCTAssertNotNil(sdk);
+  const BOOL answers = BGSFlutterReportSdkAnswersCompletionAwaited(sdk);
+  XCTAssertEqual(answers, VersionIsAfter(pin, kLastIosSdkWithoutTheAnswer),
+                 @"the pinned iOS SDK %@ %@ +(BOOL)reportHandlerCompletionAwaited", pin,
+                 answers ? @"answers" : @"does not answer");
+  // Off main and outside a live handler call, nothing is awaited, on either kind of SDK.
+  XCTAssertFalse(AwaitedOffMain(sdk));
 }
 
 #pragma mark - the window is measured, and what is observable of the SDK's wait is deducted
@@ -393,14 +524,14 @@
 #pragma mark - hot restart
 
 - (void)testANewIsolateCompletesWhatWasHandedToThePreviousOneAndForgetsItsPhases {
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   [self delivered];
   XCTAssertEqual(_completions, 0u);
   [_pipeline resetOwner:_owner];
   XCTAssertEqual(_completions, 1u, @"completed now, not at its deadline");
   [self fireDueEvenIfCancelled:YES];
   XCTAssertEqual(_completions, 1u);
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:YES];
   XCTAssertEqual(_completions, 2u, @"no phase is registered until the new isolate says so");
   XCTAssertTrue([[_log componentsJoinedByString:@"\n"] containsString:@"completed by=reset"]);
 }
@@ -409,7 +540,7 @@
   id owner2 = [_pipeline attachSink:^(BGSFlutterReportRequest *request, dispatch_block_t unreachable) {
   }];
   [_pipeline setPhasesForOwner:owner2 before:YES after:YES];
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   [self drainPlatform];
   [_pipeline resetOwner:_owner];
   XCTAssertEqual(_completions, 0u);
@@ -479,7 +610,7 @@
     [p dispatchPhase:BGSFlutterReportPhaseBefore
               report:report
        isTerminating:NO
-        completionAwaited:YES
+   completionAwaited:YES
           completion:^{
             @synchronized(lock) {
               completed++;
@@ -512,7 +643,7 @@
 #pragma mark - the proxy is live only until the completion runs (7.3.4)
 
 - (void)testAMutationBeforeCompletionAppliesAndAfterItIsIgnored {
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   BGSFlutterReportRequest *request = [self delivered];
   NSError *error = nil;
   XCTAssertEqual([_pipeline editHandle:request.handle
@@ -537,7 +668,7 @@
 }
 
 - (void)testAMutationAfterTheDeadlineIsIgnoredToo {
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   BGSFlutterReportRequest *request = [self delivered];
   [self fireDueEvenIfCancelled:NO];
   XCTAssertEqual([_pipeline editHandle:request.handle
@@ -560,9 +691,9 @@
 #pragma mark - identity of a delivery
 
 - (void)testADeliveryIdIsStableForOneReportAndPhaseAndTheHandleIsNot {
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:YES];
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:YES];
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   [self drainPlatform];
   XCTAssertEqual(_requests.count, 3u);
   XCTAssertEqualObjects(_requests[0].deliveryId, @"after:report-1");
@@ -575,8 +706,8 @@
 
 - (void)testAnUnreadableIdIsNeverShared {
   _report.fakeReportId = @"";
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:YES];
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:YES];
   [self drainPlatform];
   XCTAssertNotEqualObjects(_requests[0].deliveryId, _requests[1].deliveryId);
 }
@@ -589,11 +720,11 @@
     [second addObject:request];
   }];
   [_pipeline setPhasesForOwner:owner2 before:YES after:NO];
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:NO awaited:YES];
   [self drainPlatform];
   XCTAssertEqual(second.count, 1u);
   XCTAssertEqual(_requests.count, 0u);
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:YES];
   [self drainPlatform];
   XCTAssertEqual(_requests.count, 1u, @"the second engine has no after handler; the first does");
   [_pipeline detachOwner:_owner];
@@ -604,9 +735,9 @@
 
 #pragma mark - threads: the deadlock this design exists to avoid
 
-/// Dart's reply is delivered by the main thread, and the SDK calls the handler on the main thread up to
-/// 7.1.0 (a serial background queue since 7.2.0: the wrapper still must not wait, or it holds every
-/// report's handlers). A dispatch that waited for the reply would block the very thread that must deliver it.
+/// Up to iOS SDK 7.1.0 the live path calls the handler ON THE MAIN THREAD, and Dart's reply is delivered
+/// by the main thread. A dispatch that waited for the reply would block the very thread that must
+/// deliver it.
 /// Here the dispatch runs on main (XCTest's own thread) with the real main-queue hop: it must
 /// return before the completion has run, and the reply, queued on main behind it, must then
 /// complete it. A blocking implementation never comes back from the dispatch.
@@ -637,7 +768,7 @@
   [pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                    report:_report
             isTerminating:NO
-             completionAwaited:[NSThread isMainThread]
+        completionAwaited:YES
                completion:^{
                  completions++;
                  [completed fulfill];
@@ -678,7 +809,7 @@
     [pipeline dispatchPhase:BGSFlutterReportPhaseAfter
                      report:self->_report
               isTerminating:NO
-               completionAwaited:NO
+          completionAwaited:NO
                  completion:^{
                    @synchronized(lock) {
                      completions++;
@@ -727,7 +858,7 @@
     [pipeline dispatchPhase:BGSFlutterReportPhaseBefore
                      report:_report
               isTerminating:NO
-               completionAwaited:YES
+          completionAwaited:YES
                  completion:^{
                    @synchronized(lock) {
                      ran++;
@@ -747,10 +878,10 @@
 #pragma mark - the outcome is logged
 
 - (void)testEveryOutcomeIsOneLogLine {
-  [self dispatch:BGSFlutterReportPhaseBefore terminating:YES main:YES];
+  [self dispatch:BGSFlutterReportPhaseBefore terminating:YES awaited:YES];
   XCTAssertEqual(_log.count, 1u);
   XCTAssertTrue([_log[0] containsString:@"completed by=terminating"]);
-  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO main:YES];
+  [self dispatch:BGSFlutterReportPhaseAfter terminating:NO awaited:YES];
   BGSFlutterReportRequest *request = [self delivered];
   [_pipeline completeHandle:request.handle];
   XCTAssertTrue([_log.lastObject containsString:@"completed by=dart"]);

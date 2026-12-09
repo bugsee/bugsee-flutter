@@ -1,7 +1,14 @@
-## 10.0.0-dev.1
+## 10.0.0-beta.1
 
-A rewrite for the Bugsee 7.x native SDKs (Android 7.7.0, iOS 7.2.0). **Not published yet; a prerelease.** Existing 9.x apps
+A rewrite for the Bugsee 7.x native SDKs (Android 7.7.0, iOS 7.2.0). **The first beta (a prerelease, published on pub.dev).** Existing 9.x apps
 should stay on 9.x: there is no compatibility layer (the decision is open), see `doc/migration-from-9x.md`.
+
+### Known gaps
+
+* Symbolication was exercised end to end on apidev (obfuscated release builds on an iPhone XS and an Android phone): Android, including Dart 3.14 stacks, and iOS native
+  crashes are symbolicated; **iOS Dart exceptions stayed raw** because of a backend symbol-lookup collision (fixes in review: bugsee-appserver#280, bugsee-background-worker#182).
+  The production endpoint was not used (`doc/verification.md` scenario 11). The harness's own read-back of the backend and its other later checks have not run on a device or backend; the results were read by hand.
+  On iOS the Dart `.symbols` file and the `App.framework` dSYM share one UUID, so the documented upload flow can leave Dart frames raw until those fixes are deployed (README, symbols section).
 
 ### Features
 
@@ -17,7 +24,11 @@ should stay on 9.x: there is no compatibility layer (the decision is open), see 
   `videoIncluded` leaves the captured video out of one report: `Bugsee.upload(..., videoIncluded: false)`, `Bugsee.reportException(..., videoIncluded: false)`,
   `ReportProxy.setVideoIncluded` and `CreatedReport.setVideoIncluded` (Android 7.7.0, iOS 7.2.0).
 * **Privacy.** The `BugseeSecureView` widget, and the Flutter widget tree in reports (boxes and type names only, no text, keys or semantics;
-  a secure view is one node) answered synchronously from a native snapshot cache; `Bugsee.captureViewHierarchy()`.
+  a secure view is one node) answered synchronously from a native snapshot cache; `Bugsee.captureViewHierarchy()`. A walk of the tree that
+  follows a quiet stretch runs in slices of a few milliseconds from timers, so a big screen no longer holds the UI isolate for the whole walk;
+  a frame that arrives abandons it and it starts over (with the same node, byte and depth limits and no time cut, the payload is byte for
+  byte the one a single walk makes; a quiet walk may spend up to 100 ms in total where a walk in one piece has 12 ms, so a big screen can
+  come out complete from slices and cut from one piece).
 * **Dart errors.** `logException`, `logUnhandledException`, `reportException`; opt-in `installErrorHandlers` (chained, restored, once per
   error, rate limited, **error reports by default**, `reportAsCrash: true` for crash reports), `errorHandlersActive`, `runGuarded`,
   `listenToIsolateErrors`; obfuscated (`--split-debug-info`) stacks are sent untouched for the backend to symbolicate.

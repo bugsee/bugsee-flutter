@@ -131,6 +131,14 @@ class ViewHierarchyPublisher {
       _instance ??= ViewHierarchyPublisher(send: _sendToNative);
   static ViewHierarchyPublisher? _instance;
 
+  /// Replaces the process-wide publisher with one that walks under [limits]. For device tests only:
+  /// a debug build on a slow phone cannot finish a walk inside the production time budget, so a test
+  /// that needs the whole tree widens it. Call it before the first use of `Bugsee`.
+  @visibleForTesting
+  static void useLimitsForTesting(HierarchyLimits limits) {
+    _instance = ViewHierarchyPublisher(send: _sendToNative, limits: limits);
+  }
+
   static Future<bool> _sendToNative(ViewHierarchyMessage m) =>
       BugseeBridgeHostApi().setViewHierarchy(m);
 

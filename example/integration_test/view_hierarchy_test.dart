@@ -138,6 +138,16 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   final android = defaultTargetPlatform == TargetPlatform.android;
 
+  // A debug build (JIT, no optimisation) on a phone takes 20 ms for a walk the production budget
+  // (12 ms) allows; it would cut the tree and mark it `truncated`, which is correct there but is not
+  // what these tests check. They widen the budget so the whole tree is walked; the cap on nodes and
+  // bytes stays the production one.
+  setUpAll(() {
+    ViewHierarchyPublisher.useLimitsForTesting(
+      const HierarchyLimits(budget: Duration(milliseconds: 500)),
+    );
+  });
+
   testWidgets(
     'the Flutter tree is in the report: no text, the secure view redacted, boxes in the SDKs unit',
     (tester) async {

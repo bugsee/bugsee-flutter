@@ -131,12 +131,28 @@ class ViewHierarchyPublisher {
       _instance ??= ViewHierarchyPublisher(send: _sendToNative);
   static ViewHierarchyPublisher? _instance;
 
-  /// Replaces the process-wide publisher with one that walks under [limits]. For device tests only:
-  /// a debug build on a slow phone cannot finish a walk inside the production time budget, so a test
-  /// that needs the whole tree widens it. Call it before the first use of `Bugsee`.
+  /// Replaces the process-wide publisher with one that no time budget cuts short: [limits] is the
+  /// budget of every walk, whether or not a frame is pending (no share of a frame) and whether it
+  /// is in one piece or in slices. For device tests only: a debug build on a slow phone cannot
+  /// finish a walk inside the production budget, so a test that needs the whole tree widens it.
+  /// Call it before the first use of `Bugsee` (the controller keeps the publisher it first read),
+  /// and undo it with [resetForTesting].
   @visibleForTesting
   static void useLimitsForTesting(HierarchyLimits limits) {
-    _instance = ViewHierarchyPublisher(send: _sendToNative, limits: limits);
+    _instance?.dispose();
+    _instance = ViewHierarchyPublisher(
+      send: _sendToNative,
+      limits: limits,
+      frameShare: 1000,
+      slicedBudget: limits.budget,
+    );
+  }
+
+  /// Drops the process-wide publisher, so the next use builds the production one.
+  @visibleForTesting
+  static void resetForTesting() {
+    _instance?.dispose();
+    _instance = null;
   }
 
   static Future<bool> _sendToNative(ViewHierarchyMessage m) =>

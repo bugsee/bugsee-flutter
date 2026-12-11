@@ -109,6 +109,36 @@ void rigTest(
 }
 
 void main() {
+  group('the device-test hook', () {
+    tearDown(ViewHierarchyPublisher.resetForTesting);
+
+    test('removes every time cut and is undone by the reset', () {
+      final production = ViewHierarchyPublisher.instance;
+      expect(production.limits.budget, const HierarchyLimits().budget);
+      ViewHierarchyPublisher.useLimitsForTesting(
+        const HierarchyLimits(budget: Duration(milliseconds: 500)),
+      );
+      final widened = ViewHierarchyPublisher.instance;
+      expect(identical(widened, production), isFalse);
+      expect(widened.limits.budget, const Duration(milliseconds: 500));
+      // The slice budget follows it, and a share of a frame can never be the smaller one.
+      expect(widened.slicedBudget, const Duration(milliseconds: 500));
+      expect(
+        const Duration(milliseconds: 17) * widened.frameShare,
+        greaterThan(widened.limits.budget),
+      );
+      // The node and byte caps stay the production ones.
+      expect(widened.limits.maxNodes, const HierarchyLimits().maxNodes);
+      expect(widened.limits.maxBytes, const HierarchyLimits().maxBytes);
+
+      ViewHierarchyPublisher.resetForTesting();
+      expect(
+        ViewHierarchyPublisher.instance.limits.budget,
+        const HierarchyLimits().budget,
+      );
+    });
+  });
+
   group('only while active', () {
     rigTest('nothing is built or sent before it is activated', (
       tester,

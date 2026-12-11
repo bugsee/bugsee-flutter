@@ -21,6 +21,9 @@ FOUNDATION_EXPORT NSErrorDomain const BGSFlutterReportOpsErrorDomain;
 @property(nonatomic, copy) NSArray<NSArray *> *attachments;
 /// `[displayId (NSNumber), annotated (NSNumber bool)]` per screenshot, ascending by display id.
 @property(nonatomic, copy) NSArray<NSArray<NSNumber *> *> *screenshots;
+/// Whether the captured video goes into the bundle (`videoIncluded`, an optional member of the SDK's
+/// contract since 7.2.0): YES when the report has none.
+@property(nonatomic) BOOL videoIncluded;
 @end
 
 /// The operations the Dart report proxy performs on the SDK's `BGSReportContract` (workbook
@@ -50,6 +53,9 @@ FOUNDATION_EXPORT NSErrorDomain const BGSFlutterReportOpsErrorDomain;
 + (void)clearLabelsOnReport:(id)report;
 + (void)removeAttribute:(NSString *)name onReport:(id)report;
 + (void)clearAttributesOnReport:(id)report;
+/// `-setVideoIncluded:`, guarded: the member is `@optional` in `BGSReportContract`, and the SDK itself skips the
+/// write when the report has no setter. Returns whether the report took it (NO: nothing was written).
++ (BOOL)setVideoIncluded:(BOOL)included onReport:(id)report;
 
 + (BOOL)setSeverity:(int64_t)wire onReport:(id)report error:(NSError *_Nullable *_Nullable)error;
 + (BOOL)replaceLabels:(nullable id)labels onReport:(id)report error:(NSError *_Nullable *_Nullable)error;

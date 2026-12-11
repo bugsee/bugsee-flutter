@@ -65,6 +65,7 @@ final class CreatedReportSnapshot {
     required this.attributes,
     required this.attachmentNames,
     required this.screenshotDisplayIds,
+    this.videoIncluded = true,
   });
 
   /// The SDK's id for the report; `null` on iOS, whose created report has none.
@@ -89,6 +90,9 @@ final class CreatedReportSnapshot {
 
   /// The displays that hold a screenshot (iOS: `[0]` or empty).
   final List<int> screenshotDisplayIds;
+
+  /// Whether the captured video goes into the report when it is uploaded.
+  final bool videoIncluded;
 }
 
 /// A report made by `Bugsee.createReport`, held natively until it is uploaded, discarded or its time to
@@ -100,8 +104,8 @@ final class CreatedReportSnapshot {
 /// * Android gives a real report: the files go into the report's own storage at once (copied, so the
 ///   source stays), the id and type are real, and the handler's `onBeforeReportCreated` already ran
 ///   inside `createReport`.
-/// * iOS gives a `BugseeExtendedReport`: attachments are held in memory until [upload] (at most 3, each at
-///   most 3 MiB, the legacy rules; `mimeType` is not kept), there is no id, and one screenshot (display
+/// * iOS gives a `BugseeExtendedReport`: attachments are held in memory until [upload] (at most 5, each at
+///   most 3 MiB, the report's own limits since iOS 7.2.0; `mimeType` is not kept), there is no id, and one screenshot (display
 ///   0) that cannot be marked annotated. The handler's before and after both run at [upload], after
 ///   this object's fields were applied.
 ///
@@ -163,6 +167,7 @@ final class CreatedReport {
       attributes: Map.unmodifiable(m.attributes),
       attachmentNames: List.unmodifiable(m.attachmentNames),
       screenshotDisplayIds: List.unmodifiable(m.screenshotDisplayIds),
+      videoIncluded: m.videoIncluded,
     );
   }
 
@@ -198,6 +203,13 @@ final class CreatedReport {
   Future<void> setSeverity(ReportSeverity severity) =>
       _patch('setSeverity', _Patches.severity(severity.value));
 
+  /// Leaves the captured video out of this report (`false`) or puts it back (`true`, the default); read
+  /// when the report is uploaded. Only this report's video: frames already captured are not redacted, so
+  /// a later report whose window overlaps them includes them unless it leaves its video out too.
+  /// Android 7.7.0 and iOS 7.2.0.
+  Future<void> setVideoIncluded(bool included) =>
+      _patch('setVideoIncluded', _Patches.videoIncluded(included));
+
   /// Replaces every label with [labels].
   Future<void> replaceLabels(List<String> labels) =>
       _patch('replaceLabels', _Patches.labels(List.of(labels)));
@@ -224,8 +236,7 @@ final class CreatedReport {
       _patch('clearAttributes', _Patches.clearAttributes());
 
   /// Copies the file at [path] into the report (the source is left alone: a created report has no
-  /// move). Rules as [ReportProxy.addAttachment]; on iOS also at most 3 attachments of at most 3 MiB,
-  /// and [mimeType] is not kept.
+  /// move). Rules as [ReportProxy.addAttachment]; on iOS [mimeType] is not kept.
   Future<void> addAttachment(
     String path, {
     required String name,
@@ -351,6 +362,8 @@ abstract final class _Patches {
   static Object description(String? v) =>
       CreatedReportPatchMessage(setDescription: true, reportDescription: v);
   static Object severity(int v) => CreatedReportPatchMessage(severity: v);
+  static Object videoIncluded(bool v) =>
+      CreatedReportPatchMessage(videoIncluded: v);
   static Object labels(List<String> v) => CreatedReportPatchMessage(labels: v);
   static Object attribute(String name, Object value) =>
       CreatedReportPatchMessage(attributes: {name: value});

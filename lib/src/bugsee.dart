@@ -306,13 +306,25 @@ abstract final class Bugsee {
   /// A no-op before [launch]. Without a [severity] the SDK applies its default bug priority. To
   /// edit a report as it is created, use [setReportHandler] (`ReportProxy.addAttachment` attaches
   /// files from there); to fill one in yourself and send it, use [createReport].
+  ///
+  /// [videoIncluded] `false` leaves the captured video out of THIS report (Android 7.7.0 and iOS 7.2.0:
+  /// everything else stays, and the report says the video is absent, `excluded_by_app`). It does not
+  /// redact frames already captured: a later report whose window overlaps them includes them unless it
+  /// leaves its video out too. To keep content out of every report use [BugseeSecureView] or blackout.
+  /// A report handler sees the flag and can change it ([ReportProxy.setVideoIncluded]).
   static Future<void> upload(
     String summary,
     String description, {
     ReportSeverity? severity,
     List<String>? labels,
-  }) =>
-      _runtime.upload(summary, description, severity: severity, labels: labels);
+    bool videoIncluded = true,
+  }) => _runtime.upload(
+    summary,
+    description,
+    severity: severity,
+    labels: labels,
+    videoIncluded: videoIncluded,
+  );
 
   // ---- Network capture --------------------------------------------------------------------------
 
@@ -644,7 +656,9 @@ abstract final class Bugsee {
   /// two (an optional positional stack and named options do not mix): [handled] (default `true`: an
   /// error report; `false` a crash report) and the grouping [domain] (1 to 256 characters; the issues
   /// of one domain group together on the dashboard; on iOS dropped when [handled] is false, where the
-  /// SDK has none). A bad [domain] is a [BugseeArgumentException].
+  /// SDK has none) and [videoIncluded] (default `true`; `false` leaves the captured video out of this
+  /// error report, Android 7.7.0 and iOS 7.2.0; a crash report, [handled] false, ignores it on both,
+  /// like the SDKs). A bad [domain] is a [BugseeArgumentException].
   // Takes StackTrace.current in its own body: the plugin's frame must be exactly one, and the
   // signature drops it by position in a build with no names (doc/exceptions.md).
   @pragma('vm:never-inline')
@@ -653,11 +667,13 @@ abstract final class Bugsee {
     StackTrace? stackTrace,
     bool handled = true,
     String? domain,
+    bool videoIncluded = true,
   }) => _runtime.logException(
     error,
     stackTrace ?? StackTrace.current,
     handled: handled,
     domain: domain,
+    videoIncluded: videoIncluded,
     stackCaptured: stackTrace == null,
   );
 

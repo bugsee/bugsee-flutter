@@ -236,7 +236,9 @@ void main() {
     test('the plugins hand the call to the ops, and nothing else', () {
       expect(
         read('$java/BugseeFlutterPlugin.java'),
-        contains('ExceptionOps.log(current, payload, handled, domain)'),
+        contains(
+          'ExceptionOps.log(current, payload, handled, domain, videoIncluded)',
+        ),
       );
       expect(
         read(
@@ -287,13 +289,13 @@ void main() {
       expect(
         bridge,
         contains(
-          '@async\n  bool logException(String payload, bool handled, String? domain);',
+          '@async\n  bool logException(\n    String payload,\n    bool handled,\n    String? domain,\n    bool videoIncluded,\n  );',
         ),
       );
       expect(
         read('$java/Messages.java'),
         contains(
-          'void logException(@NonNull String payload, @NonNull Boolean handled, @Nullable String domain, @NonNull Result<Boolean> result);',
+          'void logException(@NonNull String payload, @NonNull Boolean handled, @Nullable String domain, @NonNull Boolean videoIncluded, @NonNull Result<Boolean> result);',
         ),
       );
     });

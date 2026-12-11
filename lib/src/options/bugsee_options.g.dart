@@ -252,7 +252,6 @@ final class BugseeOptions {
     this.captureDeviceNetworkNames,
     this.captureDiskSpace,
     this.captureLogs,
-    this.captureLogsAllSources,
     this.captureLogsLevel,
     this.captureLogsOsLog,
     this.captureNetwork,
@@ -307,6 +306,7 @@ final class BugseeOptions {
     this.detectExitDependencyDied,
     this.detectExitExcessiveResourceUsage,
     this.detectExitLowMemory,
+    this.detectExitMemoryLimit,
     this.detectExitNotResponding,
     this.detectExitNotRespondingAsCrash,
     this.detectExitOther,
@@ -480,15 +480,6 @@ final class BugseeOptions {
   /// - SDK default: `true`.
   /// - Available on: Android and iOS.
   final bool? captureLogs;
-
-  /// This option controls whether only the default logging sources are used (which is sufficient
-  /// in most scenarios), or whether the all possible logging sources are being queried (system,
-  /// radio, etc.).
-  ///
-  /// - Option key: `com.bugsee.option.capture.logs.allsources`.
-  /// - SDK default: `false`.
-  /// - Available on: Android only. On iOS the option is ignored (a debug-mode warning says so).
-  final bool? captureLogsAllSources;
 
   /// Minimum log level to capture.
   ///
@@ -995,6 +986,8 @@ final class BugseeOptions {
   /// (`ActivityManager.isLowMemoryKillReportSupported()`); elsewhere a background `SIGKILL` is
   /// already reported as a non-fatal error whatever this option says.
   ///
+  /// The same classification applies to memory-limit kills (see `detect.exit.memory_limit`).
+  ///
   /// - Option key: `com.bugsee.option.detect.exit.bg_low_memory_as_error`.
   /// - SDK default: `false`.
   /// - Available on: Android only. On iOS the option is ignored (a debug-mode warning says so).
@@ -1020,6 +1013,19 @@ final class BugseeOptions {
   /// - SDK default: `true`.
   /// - Available on: Android only. On iOS the option is ignored (a debug-mode warning says so).
   final bool? detectExitLowMemory;
+
+  /// Detect and report exits caused by the platform Memory Limiter (Android 17+), which
+  /// terminates an app that keeps allocating past its per-app memory limit. The kill is recovered
+  /// on the next launch from `ApplicationExitInfo`: reason `REASON_MEMORY_LIMITER` (API 37.2+) or
+  /// `REASON_OTHER` whose description contains `"MemoryLimiter:"` (e.g. `"[KILL PID]
+  /// MemoryLimiter:AnonSwap"`). Reported under the domain `AppExit::MemoryLimit`, as a crash
+  /// unless `detect.exit.bg_low_memory_as_error` applies. When this option is `false` such a kill
+  /// is not reported at all (it is not reported as "other" either).
+  ///
+  /// - Option key: `com.bugsee.option.detect.exit.memory_limit`.
+  /// - SDK default: `true`.
+  /// - Available on: Android only. On iOS the option is ignored (a debug-mode warning says so).
+  final bool? detectExitMemoryLimit;
 
   /// Detect and report exits caused by the app not responding (ANR).
   ///
@@ -1317,8 +1323,6 @@ final class BugseeOptions {
     if (captureDiskSpace != null)
       'com.bugsee.option.capture.disk-space': captureDiskSpace!,
     if (captureLogs != null) 'com.bugsee.option.capture.logs': captureLogs!,
-    if (captureLogsAllSources != null)
-      'com.bugsee.option.capture.logs.allsources': captureLogsAllSources!,
     if (captureLogsLevel != null)
       'com.bugsee.option.capture.logs.level': captureLogsLevel!.value,
     if (captureLogsOsLog != null)
@@ -1445,6 +1449,8 @@ final class BugseeOptions {
           detectExitExcessiveResourceUsage!,
     if (detectExitLowMemory != null)
       'com.bugsee.option.detect.exit.low_memory': detectExitLowMemory!,
+    if (detectExitMemoryLimit != null)
+      'com.bugsee.option.detect.exit.memory_limit': detectExitMemoryLimit!,
     if (detectExitNotResponding != null)
       'com.bugsee.option.detect.exit.not_responding': detectExitNotResponding!,
     if (detectExitNotRespondingAsCrash != null)

@@ -1,6 +1,6 @@
 ## 10.0.0-beta.1
 
-A rewrite for the Bugsee 7.x native SDKs (Android 7.6.1, iOS 7.1.0). **The first beta (a prerelease, published on pub.dev).** Existing 9.x apps
+A rewrite for the Bugsee 7.x native SDKs (Android 7.7.0, iOS 7.2.0). **The first beta (a prerelease, published on pub.dev).** Existing 9.x apps
 should stay on 9.x: there is no compatibility layer (the decision is open), see `doc/migration-from-9x.md`.
 
 ### Known gaps
@@ -20,7 +20,9 @@ should stay on 9.x: there is no compatibility layer (the decision is open), see 
   `event`, `trace`, `log`, `addBreadcrumb`, `notify`, blackout (`startBlackout`, `endBlackout`, `isBlackout`), `showReportDialog`, `upload`.
 * **Reports.** `setReportHandler` / `reportHandler` with `ReportProxy` (before and after callbacks, edits to summary, description,
   severity, labels and attributes), report attachments and annotated screenshots (path-first, no bytes cross the bridge, `addAttachmentBytes`
-  up to 1 MiB), `Bugsee.createReport({timeToLive})` returning a `CreatedReport`, and the `lifecycleEvents` stream.
+  up to 1 MiB; at most 5 per report and 3 MiB each, the SDKs' limits), `Bugsee.createReport({timeToLive})` returning a `CreatedReport`, and the `lifecycleEvents` stream.
+  `videoIncluded` leaves the captured video out of one report: `Bugsee.upload(..., videoIncluded: false)`, `Bugsee.reportException(..., videoIncluded: false)`,
+  `ReportProxy.setVideoIncluded` and `CreatedReport.setVideoIncluded` (Android 7.7.0, iOS 7.2.0).
 * **Privacy.** The `BugseeSecureView` widget, and the Flutter widget tree in reports (boxes and type names only, no text, keys or semantics;
   a secure view is one node) answered synchronously from a native snapshot cache; `Bugsee.captureViewHierarchy()`. A walk of the tree that
   follows a quiet stretch runs in slices of a few milliseconds from timers, so a big screen no longer holds the UI isolate for the whole walk;

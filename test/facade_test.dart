@@ -638,10 +638,19 @@ void main() {
         'd',
         5,
         ['a', 'b'],
+        true,
       ]);
       await Bugsee.upload('s', 'd');
-      expect(native.last['upload'], ['s', 'd', null, null]);
+      expect(native.last['upload'], ['s', 'd', null, null, true]);
     });
+
+    test(
+      'upload(videoIncluded: false) is the per-call option of both SDKs',
+      () async {
+        await Bugsee.upload('s', 'd', videoIncluded: false);
+        expect(native.last['upload'], ['s', 'd', null, null, false]);
+      },
+    );
 
     test('showReportDialog sends only what was given', () async {
       await Bugsee.showReportDialog();

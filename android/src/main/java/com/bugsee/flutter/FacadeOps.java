@@ -129,7 +129,8 @@ final class FacadeOps {
                 @NonNull String summary,
                 @NonNull String description,
                 @Nullable IssueSeverity severity,
-                @Nullable List<String> labels);
+                @Nullable List<String> labels,
+                boolean videoIncluded);
     }
 
     private FacadeOps() {
@@ -544,7 +545,8 @@ final class FacadeOps {
             @Nullable final String summary,
             @Nullable final String description,
             @Nullable final Long severity,
-            @Nullable final List<?> labels
+            @Nullable final List<?> labels,
+            final boolean videoIncluded
     ) throws Failure {
         if (summary == null || description == null) {
             throw new Failure(INVALID_ARGUMENT, "a report needs a summary and a description");
@@ -552,7 +554,7 @@ final class FacadeOps {
         final IssueSeverity sev = optionalSeverity(severity);
         final ArrayList<String> checked = optionalLabels(labels);
         try {
-            sdk.upload(summary, description, sev, checked);
+            sdk.upload(summary, description, sev, checked, videoIncluded);
         } catch (final RuntimeException e) {
             throw sdkError("upload", e);
         }

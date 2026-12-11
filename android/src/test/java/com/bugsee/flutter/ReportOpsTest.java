@@ -32,6 +32,14 @@ public class ReportOpsTest {
     }
 
     @Test
+    public void theSnapshotCarriesTheVideoFlag() {
+        assertTrue(ReportOps.read(report).videoIncluded);
+        report.setVideoIncluded(false);
+        assertFalse(state.videoIncluded);
+        assertFalse(ReportOps.read(report).videoIncluded);
+    }
+
+    @Test
     public void severityCrossesByValueNeverByOrdinal() throws Exception {
         for (int wire = 1; wire <= 5; wire++) {
             ReportOps.setSeverity(report, wire);

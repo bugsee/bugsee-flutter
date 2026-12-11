@@ -146,8 +146,17 @@ static BugseeSeverityLevel DefaultBugSeverity(void) {
 - (void)uploadSummary:(NSString *)summary
           description:(NSString *)description
              severity:(NSInteger)severity
-               labels:(NSArray<NSString *> *)labels {
-  if (severity == 0 && labels == nil) {
+               labels:(NSArray<NSString *> *)labels
+        videoIncluded:(BOOL)videoIncluded {
+  if (!videoIncluded) {
+    // Only a boolean NO counts (Bugsee.h); the options variant takes a severity, so the default one
+    // is spelled out as the other variants do.
+    [Bugsee uploadWithSummary:summary
+                  description:description
+                     severity:severity == 0 ? DefaultBugSeverity() : (BugseeSeverityLevel)severity
+                       labels:labels
+                      options:@{BugseeReportOptionVideoIncluded : @NO}];
+  } else if (severity == 0 && labels == nil) {
     [Bugsee uploadWithSummary:summary description:description];
   } else if (severity == 0) {
     [Bugsee uploadWithSummary:summary
@@ -597,7 +606,8 @@ static BOOL IsString(id v) {
                                   summary:(NSString *)summary
                               description:(NSString *)description
                                  severity:(NSNumber *)severity
-                                   labels:(NSArray *)labels {
+                                   labels:(NSArray *)labels
+                            videoIncluded:(BOOL)videoIncluded {
   if (!IsString(summary) || !IsString(description)) {
     return Fail(kInvalidArgument, @"a report needs a summary and a description");
   }
@@ -611,7 +621,11 @@ static BOOL IsString(id v) {
     return Fail(kInvalidArgument, @"labels must be a list of strings");
   }
   @try {
-    [sdk uploadSummary:summary description:description severity:sdkSeverity labels:checked];
+    [sdk uploadSummary:summary
+           description:description
+              severity:sdkSeverity
+                labels:checked
+         videoIncluded:videoIncluded];
   } @catch (NSException *exception) {
     return SdkFailure(@"upload", exception);
   }

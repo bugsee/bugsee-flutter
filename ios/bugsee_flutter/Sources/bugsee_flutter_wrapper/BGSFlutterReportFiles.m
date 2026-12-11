@@ -17,13 +17,14 @@ NSString *const BGSFlutterFileImageUndecodable = @"image-undecodable";
 NSString *const BGSFlutterFileImageTooLarge = @"image-too-large";
 
 const NSUInteger BGSFlutterMaxAttachmentBytes = 1024 * 1024;
-// The soft limit of ONE attached file: 20 MiB (see Dart `maxAttachmentFileBytes`).
-const unsigned long long BGSFlutterMaxAttachmentFileBytes = 20ULL * 1024ULL * 1024ULL;
+// ONE attached file, at most 3 MiB: `BGSReportMaxAttachmentBytes` (7.2.0; see Dart `maxAttachmentFileBytes`).
+const unsigned long long BGSFlutterMaxAttachmentFileBytes = 3ULL * 1024ULL * 1024ULL;
 const NSUInteger BGSFlutterMaxAttachmentNameLength = 255;
 const NSUInteger BGSFlutterMaxMimeTypeLength = 255;
 const NSUInteger BGSFlutterMaxPathLength = 4096;
 const unsigned long long BGSFlutterMaxScreenshotPixels = 4096ULL * 4096ULL;
-const NSUInteger BGSFlutterMaxReportAttachments = 1000;
+// `BGSReportMaxAttachments` (7.2.0; 1000 before).
+const NSUInteger BGSFlutterMaxReportAttachments = 5;
 
 @implementation BGSFlutterFileOutcome
 - (instancetype)initWithCode:(NSString *)code argumentError:(NSString *)argumentError {

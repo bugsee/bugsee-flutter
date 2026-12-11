@@ -12,8 +12,8 @@ sources are `specs/sdk/report-contract` (method matrix, lifetime, "path-first", 
 | `addAttachment(bytes, name, mime)` | `Report.addAttachment(byte[],..)` | `addAttachmentWithData:name:mimeType:` |
 | list / clear | `getAttachments()`, `clearAttachments()` (deletes the files) | `attachments`, `clearAttachments` |
 | lifetime | `IssueReport.isAcceptingAttachments` (reporting stage `< PROCESSING_SCHEDULED`) | `stopAcceptingAttachments` / `_closedToAttachments` |
-| count cap | `IssueReport.MAX_ATTACHMENTS = 1000` | `kBGSMaxReportAttachments = 1000` |
-| size cap on this path | none | none |
+| count cap | `IssueReport.MAX_ATTACHMENTS = 5` (7.7.0; 1000 at 7.4.2) | `BGSReportMaxAttachments = 5` (7.2.0; `kBGSMaxReportAttachments = 1000` before) |
+| size cap on this path | `IssueReport.MAX_ATTACHMENT_BYTES` = 3 MiB (7.7.0; none at 7.4.2) | `BGSReportMaxAttachmentBytes` = 3 MiB (7.2.0; none before) |
 | annotated screenshot | `setScreenshot(displayId, Bitmap, annotated)`, `isScreenshotAnnotated(displayId)` | `setScreenshot:displayId:annotated:`, `screenshotAttributesForDisplayId:` -> `annotated` |
 | display ids | `getScreenshotDisplayIds()` (ascending, null set removes: PR #178, in `v7.4.2`) | `screenshotDisplayIds` |
 | `Bugsee.createReport` | `Bugsee.createReport(ReportCreationListener)` + `Bugsee.upload(Report[, cb])` (`BugseeInternal.createReport`: runs the before handler, then hands the app the **real** `Report`) | `+createReportWithCompletion:` + `+uploadReport:[completion:]`, but the object is the legacy **`BugseeExtendedReport`** (not a `BGSReportContract`): see 4 |
@@ -45,6 +45,13 @@ Errors: `BugseeArgumentException` (found in Dart before anything crosses; native
 limitReached, rejected, busy, unsupported, imageUndecodable, imageTooLarge), `ReportClosedError` (a late call on a
 handler's report) and its subclass `CreatedReportClosedError`, `CreateReportException` (`busy`, `timeout`, `rateLimited`, `uploadTimeout`).
 
+**The video flag (Android 7.7.0, iOS 7.2.0).** `ReportProxy.setVideoIncluded(bool)` / `ReportSnapshot.videoIncluded` and
+`CreatedReport.setVideoIncluded(bool)` / `CreatedReportSnapshot.videoIncluded` (Android `Report.setVideoIncluded` / `isVideoIncluded`, iOS
+`BGSReportContract.videoIncluded`, `@optional` there, read as `YES` when absent, and `BugseeExtendedReport.videoIncluded`): `false` leaves THIS report's
+video out of the bundle and the manifest says so (an absent `video` entry, `excluded_by_app`); nothing is deleted, the last value before the report is
+submitted wins, frames already captured are not redacted (a later report whose window overlaps them includes them). The per-call form is
+`Bugsee.upload(..., videoIncluded: false)` and `Bugsee.reportException(..., videoIncluded: false)` (the SDKs' per-call options; a crash report ignores it).
+
 **Left out, with the reason:** `createAndAddAttachment` / `Attachment.openStream()` (a stream cannot cross a bridge, and the
 spec says callers should not use it on an imported file); mutating a returned `Attachment` (`setName`, `setMimeType`,
 `setFileName`: name and type are set at add time); removing ONE attachment (not in the contract; `clearAttachments` is);
@@ -68,10 +75,9 @@ attachment, and a consumer that saves bundle files must not get `../x`; the SDK'
 or `type/subtype` (RFC 6838 names, no parameters, no trailing newline). The same regular expression is in Dart, Java and
 Objective-C (a drift guard compares them).
 
-**Limits.** Files: a SOFT limit of 20 MiB each (`maxAttachmentFileBytes`; neither SDK has one on this path, but a copy is
-synchronous I/O in front of every other queued operation and the SDK's handler timer does not wait for it;
-`config.max-data-size`, default 150 on both (iOS: 50 up to 7.0.0-beta7), bounds what a report may hold; a native copy, nothing read
-into memory), 1000 attachments per report (the SDKs' own, extracted into `test/fixtures/report_enums.json` from source). Bytes: 1 MiB, empty allowed for a handler report. Images:
+**Limits.** Files: 3 MiB each (`maxAttachmentFileBytes`, the SDKs' own limit since Android 7.7.0 and iOS 7.2.0, which drop a bigger file whole and say only that they did, so it is checked first; before them neither SDK had a limit on this path and ours was a SOFT 20 MiB, because a copy is
+synchronous I/O in front of every other queued operation and the SDK's handler timer does not wait for it; a native copy, nothing read
+into memory; `config.max-data-size`, default 150 on both, still bounds what a report may hold), 5 attachments per report (the SDKs' own, extracted into `test/fixtures/report_enums.json` from source). Bytes: 1 MiB, empty allowed for a handler report. Images:
 4096 x 4096 pixels, refused from the header before any pixel is allocated. A refusal never consumes the source: with
 `move: true` a refused file stays (verified on both SDKs).
 
@@ -148,7 +154,7 @@ the call crosses; `false` means only that the SDK declined; a report that is gon
 | | Android | iOS |
 |---|---|---|
 | object | the real `Report` (id, type, email) | `BugseeExtendedReport`: no id, type, e-mail |
-| attachments | into the report's storage at once (copy) | in memory until upload; the SDK keeps at most **3**, each at most **3 MiB**, non-empty, no MIME type (`ATTACHMENTS_LIMIT`, `MAX_SIZE_ATTACHMENT`): refused here instead of dropped silently |
+| attachments | into the report's storage at once (copy) | in memory until upload; the SDK keeps at most **5** (the report's own limit since 7.2.0; **3**, `ATTACHMENTS_LIMIT`, before), each at most **3 MiB**, non-empty, no MIME type: refused here instead of dropped silently |
 | screenshot | any display, `annotated` supported | one (display 0), `annotated: true` is `unsupported` |
 | handler | before runs inside `createReport`, after at `upload` | both at `upload` (the SDK applies the object to the real report first, so a handler's labels replace the app's) |
 

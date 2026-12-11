@@ -43,6 +43,7 @@ class FacadeFake extends BugseeBridgeHostApi {
     attributes: {},
     attachmentNames: [],
     screenshotDisplayIds: [],
+    videoIncluded: true,
   );
   bool createdApplied = true;
   bool createdUploadResult = true;
@@ -189,8 +190,13 @@ class FacadeFake extends BugseeBridgeHostApi {
     String payload,
     bool handled,
     String? domain,
-  ) async =>
-      _record('logException', [payload, handled, domain], exceptionAccepted);
+    bool videoIncluded,
+  ) async => _record('logException', [
+    payload,
+    handled,
+    domain,
+    videoIncluded,
+  ], exceptionAccepted);
 
   @override
   Future<void> showReportDialog(
@@ -281,6 +287,8 @@ class FacadeFake extends BugseeBridgeHostApi {
     'clear=${patch.clearAttributes}',
     'attributes=${patch.attributes}',
     'remove=${patch.removeAttributes}',
+    // Only when set, so the strings of the older patches stay as they were.
+    if (patch.videoIncluded != null) 'video=${patch.videoIncluded}',
   ], createdApplied);
 
   @override
@@ -338,7 +346,14 @@ class FacadeFake extends BugseeBridgeHostApi {
     String description,
     int? severity,
     List<String>? labels,
-  ) async => _record('upload', [summary, description, severity, labels], null);
+    bool videoIncluded,
+  ) async => _record('upload', [
+    summary,
+    description,
+    severity,
+    labels,
+    videoIncluded,
+  ], null);
 }
 
 class Phases {

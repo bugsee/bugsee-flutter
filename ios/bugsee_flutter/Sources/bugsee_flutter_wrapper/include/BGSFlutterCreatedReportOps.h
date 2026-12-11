@@ -4,9 +4,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The legacy rules of `BugseeExtendedReport` attachments, which the SDK applies at upload and
-/// answers by silently dropping (`BugseeReport.m`, `bgs_appendAppAttachment:`): at most 3 attachments,
-/// each 1 byte to 3 MiB. Refused here instead, so the app hears about it.
+/// The rules of `BugseeExtendedReport` attachments, which the SDK applies at upload and answers by dropping
+/// (with a console line): since 7.2.0 the report's own limits, at most 5 attachments (3 before), each 1 byte
+/// to 3 MiB. Refused here instead, so the app hears about it.
 FOUNDATION_EXPORT const NSUInteger BGSFlutterCreatedReportMaxAttachments;
 FOUNDATION_EXPORT const NSUInteger BGSFlutterCreatedReportMaxAttachmentBytes;
 
@@ -21,6 +21,8 @@ FOUNDATION_EXPORT const NSUInteger BGSFlutterCreatedReportMaxAttachmentBytes;
 @property(nonatomic, copy) NSArray<NSString *> *attachmentNames;
 /// `@[@0]` when the report holds a screenshot, else empty (one display).
 @property(nonatomic, copy) NSArray<NSNumber *> *screenshotDisplayIds;
+/// `BugseeExtendedReport.videoIncluded` (7.2.0).
+@property(nonatomic) BOOL videoIncluded;
 @end
 
 /// The edits of one apply; a `set...` flag makes a nil a clear.
@@ -34,6 +36,8 @@ FOUNDATION_EXPORT const NSUInteger BGSFlutterCreatedReportMaxAttachmentBytes;
 @property(nonatomic) BOOL clearAttributes;
 @property(nonatomic, copy, nullable) NSDictionary *attributes;
 @property(nonatomic, copy, nullable) NSArray *removeAttributes;
+/// Sets `videoIncluded` when not nil.
+@property(nonatomic, strong, nullable) NSNumber *videoIncluded;
 @end
 
 /// The half of an attachment or screenshot that touches the file system or decodes an image, done OFF the

@@ -365,6 +365,7 @@ public class BugseeFlutterPlugin
                 .setAttributes(s.attributes)
                 .setAttachments(attachmentMessages(s.attachments))
                 .setScreenshots(screenshotMessages(s.screenshots))
+                .setVideoIncluded(s.videoIncluded)
                 .build();
     }
 
@@ -454,6 +455,12 @@ public class BugseeFlutterPlugin
     @Override
     public Boolean reportClearAttributes(@NonNull final String handle) {
         return edit(handle, Report::clearAllAttributes);
+    }
+
+    @NonNull
+    @Override
+    public Boolean reportSetVideoIncluded(@NonNull final String handle, @NonNull final Boolean included) {
+        return edit(handle, report -> report.setVideoIncluded(included));
     }
 
     // ---- Attachments, screenshots and createReport (Phase 6; see ReportFileFlow) -------------------
@@ -571,6 +578,7 @@ public class BugseeFlutterPlugin
                 .setAttributes(s.attributes)
                 .setAttachmentNames(s.attachmentNames)
                 .setScreenshotDisplayIds(ids)
+                .setVideoIncluded(s.videoIncluded)
                 .build();
     }
 
@@ -590,6 +598,7 @@ public class BugseeFlutterPlugin
         p.clearAttributes = patch.getClearAttributes();
         p.attributes = patch.getAttributes();
         p.removeAttributes = patch.getRemoveAttributes();
+        p.videoIncluded = patch.getVideoIncluded();
         try {
             return FILES.apply(handle, p);
         } catch (final ReportOps.BadArgument e) {
@@ -889,10 +898,11 @@ public class BugseeFlutterPlugin
             @NonNull final String summary,
             @NonNull final String description,
             @Nullable final Long severity,
-            @Nullable final List<String> labels
+            @Nullable final List<String> labels,
+            @NonNull final Boolean videoIncluded
     ) {
         facade(sdk -> {
-            FacadeOps.upload(sdk, summary, description, severity, labels);
+            FacadeOps.upload(sdk, summary, description, severity, labels, videoIncluded);
             return null;
         });
     }
@@ -930,6 +940,7 @@ public class BugseeFlutterPlugin
             @NonNull final String payload,
             @NonNull final Boolean handled,
             @Nullable final String domain,
+            @NonNull final Boolean videoIncluded,
             @NonNull final Messages.Result<Boolean> result
     ) {
         final ExceptionOps.Sdk current = exceptions;
@@ -941,7 +952,7 @@ public class BugseeFlutterPlugin
         // Off the platform thread: the SDK writes an unhandled report on the calling one. The
         // launch gate is inside ExceptionOps.log, so it runs where and when the SDK call does.
         ExceptionDispatcher.shared().submit(
-                () -> ExceptionOps.log(current, payload, handled, domain),
+                () -> ExceptionOps.log(current, payload, handled, domain, videoIncluded),
                 new ExceptionDispatcher.Done() {
                     @Override
                     public void success(final boolean handedToSdk) {

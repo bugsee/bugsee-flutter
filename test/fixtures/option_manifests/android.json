@@ -1,9 +1,9 @@
 {
   "manifestVersion": 1,
   "sdk": "android",
-  "sdkVersion": "7.6.1",
+  "sdkVersion": "7.7.0",
   "buildConfiguration": "release",
-  "generatedAt": "2026-11-26T10:14:39Z",
+  "generatedAt": "2026-12-07T16:21:46Z",
   "options": [
     {"key": "com.bugsee.option.$$DEBUG", "type": "boolean", "default": false, "module": "bugsee-android", "hidden": true},
     {"key": "com.bugsee.option.$$ENDPOINT", "type": "string", "default": null, "module": "bugsee-android", "hidden": true},
@@ -12,7 +12,7 @@
     {"key": "com.bugsee.option.capture.breadcrumbs.extras", "type": "boolean", "default": false, "module": "bugsee-android", "hidden": false},
     {"key": "com.bugsee.option.capture.crash-signals", "type": "int", "default": 128, "module": "bugsee-android-ndk", "hidden": false},
     {"key": "com.bugsee.option.capture.logs", "type": "boolean", "default": true, "module": "bugsee-android", "hidden": false},
-    {"key": "com.bugsee.option.capture.logs.allsources", "type": "boolean", "default": false, "module": "bugsee-android", "hidden": false},
+    {"key": "com.bugsee.option.capture.logs.allsources", "type": "boolean", "default": false, "module": "bugsee-android", "hidden": false, "deprecated": {"since": "7.7.0"}},
     {"key": "com.bugsee.option.capture.logs.level", "type": "enum", "default": "Verbose", "module": "bugsee-android", "hidden": false, "enum": {"name": "LogLevel", "values": {"Error": 1, "Warning": 2, "Info": 3, "Debug": 4, "Verbose": 5}}},
     {"key": "com.bugsee.option.capture.network", "type": "boolean", "default": true, "module": "bugsee-android", "hidden": false},
     {"key": "com.bugsee.option.capture.network.body-size-limit", "type": "int", "default": 20480, "module": "bugsee-android", "hidden": false},
@@ -55,6 +55,7 @@
     {"key": "com.bugsee.option.detect.exit.dependency_died", "type": "boolean", "default": false, "module": "bugsee-android", "hidden": false},
     {"key": "com.bugsee.option.detect.exit.excessive_resource_usage", "type": "boolean", "default": false, "module": "bugsee-android", "hidden": false},
     {"key": "com.bugsee.option.detect.exit.low_memory", "type": "boolean", "default": true, "module": "bugsee-android", "hidden": false},
+    {"key": "com.bugsee.option.detect.exit.memory_limit", "type": "boolean", "default": true, "module": "bugsee-android", "hidden": false},
     {"key": "com.bugsee.option.detect.exit.not_responding", "type": "boolean", "default": true, "module": "bugsee-android", "hidden": false},
     {"key": "com.bugsee.option.detect.exit.not_responding.as_crash", "type": "boolean", "default": false, "module": "bugsee-android", "hidden": false},
     {"key": "com.bugsee.option.detect.exit.other", "type": "boolean", "default": false, "module": "bugsee-android", "hidden": false},

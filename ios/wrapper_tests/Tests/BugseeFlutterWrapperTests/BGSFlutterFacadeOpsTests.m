@@ -32,6 +32,7 @@
 @property(nonatomic) BOOL blackout;
 @property(nonatomic) NSInteger reportSeverity;
 @property(nonatomic, copy) NSArray *reportLabels;
+@property(nonatomic) BOOL uploadVideoIncluded;
 @property(nonatomic, copy) NSArray *reportText;
 @end
 
@@ -150,8 +151,10 @@
 - (void)uploadSummary:(NSString *)summary
           description:(NSString *)description
              severity:(NSInteger)severity
-               labels:(NSArray<NSString *> *)labels {
+               labels:(NSArray<NSString *> *)labels
+        videoIncluded:(BOOL)videoIncluded {
   [self record:@"upload"];
+  _uploadVideoIncluded = videoIncluded;
   _reportText = @[ summary, description ];
   _reportSeverity = severity;
   _reportLabels = labels;
@@ -302,7 +305,7 @@
     [BGSFlutterFacadeOps isBlackoutWithSdk:_sdk],
     [BGSFlutterFacadeOps captureViewHierarchyWithSdk:_sdk],
     [BGSFlutterFacadeOps showReportDialogWithSdk:_sdk summary:nil description:nil severity:nil labels:nil],
-    [BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:nil labels:nil],
+    [BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:nil labels:nil videoIncluded:YES],
   ];
   for (BGSFlutterFacadeResult *r in all) {
     XCTAssertTrue(r.failed);
@@ -477,12 +480,19 @@
 
 // ---- reports ----------------------------------------------------------------------------------
 
+- (void)testUploadPassesVideoIncludedThrough {
+  [BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:nil labels:nil videoIncluded:NO];
+  XCTAssertFalse(_sdk.uploadVideoIncluded);
+  [BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:nil labels:nil videoIncluded:YES];
+  XCTAssertTrue(_sdk.uploadVideoIncluded);
+}
+
 - (void)testUploadAndTheDialogMapSeverityByValueAndKeepUnsetAsZero {
   XCTAssertEqual(BugseeSeverityBlocker, 5);
-  [BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:@5 labels:@[ @"x", @"y" ]];
+  [BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:@5 labels:@[ @"x", @"y" ] videoIncluded:YES];
   XCTAssertEqual(_sdk.reportSeverity, BugseeSeverityBlocker);
   XCTAssertEqualObjects(_sdk.reportLabels, (@[ @"x", @"y" ]));
-  [BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:nil labels:nil];
+  [BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:nil labels:nil videoIncluded:YES];
   XCTAssertEqual(_sdk.reportSeverity, 0, @"0 lets the real facade pick the SDK's two-argument form");
   XCTAssertNil(_sdk.reportLabels);
   [BGSFlutterFacadeOps showReportDialogWithSdk:_sdk summary:nil description:nil severity:nil labels:nil];
@@ -492,11 +502,11 @@
 }
 
 - (void)testBadReportArgumentsNeverReachTheSdk {
-  [self assertInvalid:[BGSFlutterFacadeOps uploadWithSdk:_sdk summary:nil description:@"d" severity:nil labels:nil]];
-  [self assertInvalid:[BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:nil severity:nil labels:nil]];
-  [self assertInvalid:[BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:@0 labels:nil]];
-  [self assertInvalid:[BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:@6 labels:nil]];
-  [self assertInvalid:[BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:nil labels:@[ @"ok", @1 ]]];
+  [self assertInvalid:[BGSFlutterFacadeOps uploadWithSdk:_sdk summary:nil description:@"d" severity:nil labels:nil videoIncluded:YES]];
+  [self assertInvalid:[BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:nil severity:nil labels:nil videoIncluded:YES]];
+  [self assertInvalid:[BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:@0 labels:nil videoIncluded:YES]];
+  [self assertInvalid:[BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:@6 labels:nil videoIncluded:YES]];
+  [self assertInvalid:[BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:nil labels:@[ @"ok", @1 ] videoIncluded:YES]];
   [self assertInvalid:[BGSFlutterFacadeOps showReportDialogWithSdk:_sdk summary:@"s" description:@"d" severity:@9 labels:nil]];
   [self assertInvalid:[BGSFlutterFacadeOps showReportDialogWithSdk:_sdk summary:@"s" description:@"d" severity:nil labels:@[ [NSNull null] ]]];
 }

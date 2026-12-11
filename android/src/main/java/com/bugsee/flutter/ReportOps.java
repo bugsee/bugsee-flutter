@@ -55,16 +55,15 @@ final class ReportOps {
     static final int MAX_PATH_LENGTH = 4096;
     /** The most pixels a screenshot image may have (4096 x 4096), about 64 MiB decoded. */
     static final long MAX_SCREENSHOT_PIXELS = 4096L * 4096L;
-    /** {@code IssueReport.MAX_ATTACHMENTS} (v7.4.2): the SDK refuses the 1001st. */
-    static final int MAX_REPORT_ATTACHMENTS = 1000;
+    /** {@code IssueReport.MAX_ATTACHMENTS} (v7.7.0; 1000 before): the SDK refuses the sixth. */
+    static final int MAX_REPORT_ATTACHMENTS = 5;
     /**
-     * The soft limit of ONE attached file: 20 MiB. Neither SDK limits a file on this path, but a copy is
-     * synchronous I/O in front of every other queued operation and the SDK's handler timer does not wait
-     * for it (see {@link Window}); {@code config.max-data-size} (default 150 on both, 50 on iOS up to 7.0.0-beta7) bounds
-     * all the data a report may hold, so one file of 20 MiB is the most a handler can attach without
-     * crowding the rest out. Repeated in Dart ({@code maxAttachmentFileBytes}) and Objective-C.
+     * ONE attached file, at most 3 MiB: {@code IssueReport.MAX_ATTACHMENT_BYTES} (v7.7.0; before it there was
+     * no limit on this path and the wrapper's own soft limit was 20 MiB). The SDK refuses a bigger file
+     * whole (a null from {@code addAttachment}), which cannot be told from another refusal, so the wrapper
+     * checks first and answers {@code too-large}. Repeated in Dart ({@code maxAttachmentFileBytes}) and Objective-C.
      */
-    static final long MAX_ATTACHMENT_FILE_BYTES = 20L * 1024L * 1024L;
+    static final long MAX_ATTACHMENT_FILE_BYTES = 3L * 1024L * 1024L;
 
     // The failure codes of a file operation's reply (Dart: ReportWire). Repeated in Objective-C.
     static final String NOT_LIVE = "not-live";
@@ -136,6 +135,7 @@ final class ReportOps {
         @NonNull List<String[]> attachments = new ArrayList<>();
         /** {displayId, annotated (0/1)} ascending by display id. */
         @NonNull List<int[]> screenshots = new ArrayList<>();
+        boolean videoIncluded = true;
     }
 
     private ReportOps() {
@@ -185,6 +185,8 @@ final class ReportOps {
             }
         }
         readFiles(report, s);
+        // Report.isVideoIncluded (7.7.0): true for an implementation without it.
+        s.videoIncluded = report.isVideoIncluded();
         return s;
     }
 

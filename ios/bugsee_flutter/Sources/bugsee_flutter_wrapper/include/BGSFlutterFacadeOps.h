@@ -40,10 +40,13 @@ NS_ASSUME_NONNULL_BEGIN
                     description:(nullable NSString *)description
                        severity:(NSInteger)severity
                          labels:(nullable NSArray<NSString *> *)labels;
+/// `videoIncluded` NO is the per-call option of 7.2.0 (`BugseeReportOptionVideoIncluded`): the report is
+/// made without the video. YES passes no option (the calls of 7.1.0).
 - (void)uploadSummary:(NSString *)summary
           description:(NSString *)description
              severity:(NSInteger)severity
-               labels:(nullable NSArray<NSString *> *)labels;
+               labels:(nullable NSArray<NSString *> *)labels
+        videoIncluded:(BOOL)videoIncluded;
 @end
 
 /// The real SDK.
@@ -134,7 +137,8 @@ NS_ASSUME_NONNULL_BEGIN
                                   summary:(nullable NSString *)summary
                               description:(nullable NSString *)description
                                  severity:(nullable NSNumber *)severity
-                                   labels:(nullable NSArray *)labels NS_SWIFT_NAME(upload(sdk:summary:description:severity:labels:));
+                                   labels:(nullable NSArray *)labels
+                            videoIncluded:(BOOL)videoIncluded NS_SWIFT_NAME(upload(sdk:summary:description:severity:labels:videoIncluded:));
 
 @end
 

@@ -288,8 +288,9 @@ static NSData *Buffer(int32_t version, int32_t l, int32_t t, int32_t r, int32_t 
   return pipeline;
 }
 
-/// The SDK's callbacks reach the pipeline from a NON-main thread (iOS recovery), complete
-/// exactly once, and a Dart handler that never answers does not stall them.
+/// The SDK's callbacks reach the pipeline from a NON-main thread (since 7.2.0 the live path too), complete
+/// exactly once, and a Dart handler that never answers does not stall them. This thread is none of the SDK's
+/// handler calls, so `+[Bugsee reportHandlerCompletionAwaited]` reads NO here: the recovery budget.
 - (void)testReportHandlersGoThroughThePipelineFromANonMainThread {
   NSMutableArray<BGSFlutterReportRequest *> *requests = [NSMutableArray array];
   NSMutableArray<dispatch_block_t> *deadlines = [NSMutableArray array];

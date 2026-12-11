@@ -357,6 +357,7 @@ void main() {
           'setAttribute',
           'removeAttribute',
           'clearAttributes',
+          'setVideoIncluded',
           'addAttachment',
           'addAttachmentBytes',
           'clearAttachments',
@@ -380,6 +381,7 @@ void main() {
           'attributes',
           'attachments',
           'screenshots',
+          'videoIncluded',
         },
       ),
       'ReportClosedError': (
@@ -400,6 +402,7 @@ void main() {
           'setAttribute',
           'removeAttribute',
           'clearAttributes',
+          'setVideoIncluded',
           'addAttachment',
           'addAttachmentBytes',
           'clearAttachments',
@@ -422,6 +425,7 @@ void main() {
           'attributes',
           'attachmentNames',
           'screenshotDisplayIds',
+          'videoIncluded',
         },
       ),
       'CreatedReportClosedError': (

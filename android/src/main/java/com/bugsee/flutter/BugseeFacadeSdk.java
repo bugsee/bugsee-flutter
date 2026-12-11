@@ -11,9 +11,11 @@ import com.bugsee.library.contracts.options.IssueSeverity;
 import com.bugsee.library.contracts.options.LogLevel;
 import com.bugsee.library.contracts.options.OptionsContainer;
 import com.bugsee.library.contracts.options.Options;
+import com.bugsee.library.contracts.options.ReportOptions;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -172,8 +174,16 @@ final class BugseeFacadeSdk implements FacadeOps.Sdk {
             @NonNull final String summary,
             @NonNull final String description,
             @Nullable final IssueSeverity severity,
-            @Nullable final List<String> labels
+            @Nullable final List<String> labels,
+            final boolean videoIncluded
     ) {
-        Bugsee.upload(summary, description, severity, labels);
+        if (videoIncluded) {
+            Bugsee.upload(summary, description, severity, labels);
+            return;
+        }
+        // 7.7.0 per-call options: this report is made without the video.
+        final Map<String, Object> options = new HashMap<>(2);
+        options.put(ReportOptions.VideoIncluded, Boolean.FALSE);
+        Bugsee.upload(summary, description, severity, labels, options);
     }
 }

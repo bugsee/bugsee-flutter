@@ -312,11 +312,14 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
         severity: severity.map { NSNumber(value: $0) }, labels: labels))
   }
 
-  func upload(summary: String, description: String, severity: Int64?, labels: [String]?) throws {
+  func upload(
+    summary: String, description: String, severity: Int64?, labels: [String]?, videoIncluded: Bool
+  ) throws {
     _ = try unwrap(
       BGSFlutterFacadeOps.upload(
         sdk: facadeSdk, summary: summary, description: description,
-        severity: severity.map { NSNumber(value: $0) }, labels: labels))
+        severity: severity.map { NSNumber(value: $0) }, labels: labels,
+        videoIncluded: videoIncluded))
   }
 
   // MARK: Network capture (Phase 5b; see BGSFlutterNetworkOps)
@@ -362,13 +365,16 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
 
   private let exceptionSdk = BGSFlutterRealExceptionSdk()
 
-  func logException(payload: String, handled: Bool, domain: String?) async throws -> Bool {
+  func logException(payload: String, handled: Bool, domain: String?, videoIncluded: Bool)
+    async throws -> Bool
+  {
     // On the main queue, where the SDK's public API is used (it reads UIKit state); the generated
     // async handler would otherwise run on the cooperative pool.
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, Error>) in
       DispatchQueue.main.async {
         let result = BGSFlutterExceptionOps.log(
-          sdk: self.exceptionSdk, payload: payload, handled: handled, domain: domain)
+          sdk: self.exceptionSdk, payload: payload, handled: handled, domain: domain,
+          videoIncluded: videoIncluded)
         if let code = result.errorCode {
           continuation.resume(
             throwing: PigeonError(code: code, message: result.errorMessage ?? code, details: nil))
@@ -414,7 +420,8 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
       },
       screenshots: s.screenshots.map { shot in
         ReportScreenshotMessage(displayId: shot[0].int64Value, annotated: shot[1].boolValue)
-      })
+      },
+      videoIncluded: s.videoIncluded)
   }
 
   func reportSetSummary(handle: String, value: String?) throws -> Bool {
@@ -483,6 +490,15 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
     }
   }
 
+  func reportSetVideoIncluded(handle: String, included: Bool) throws -> Bool {
+    try edit(handle) { report, _ in
+      // A report without the optional member ignores the call, as the SDK's own writes do; that is not
+      // "the handle is gone", so it still answers applied.
+      _ = BGSFlutterReportOps.setVideoIncluded(included, onReport: report)
+      return true
+    }
+  }
+
   // MARK: Attachments, screenshots and createReport (Phase 6; see BGSFlutterReportFileFlow)
 
   private let files = BGSFlutterReportFileFlow.shared()
@@ -547,7 +563,8 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
       // creates it for an upload, which is a bug report).
       reportId: "", type: "bug", summary: s.summary, reportDescription: s.reportDescription,
       severity: s.severity?.int64Value, labels: s.labels, attributes: s.attributes,
-      attachmentNames: s.attachmentNames, screenshotDisplayIds: s.screenshotDisplayIds.map { $0.int64Value })
+      attachmentNames: s.attachmentNames, screenshotDisplayIds: s.screenshotDisplayIds.map { $0.int64Value },
+      videoIncluded: s.videoIncluded)
   }
 
   func createdReportApply(handle: String, patch: CreatedReportPatchMessage) throws -> Bool {
@@ -561,6 +578,7 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
     p.clearAttributes = patch.clearAttributes
     p.attributes = patch.attributes
     p.removeAttributes = patch.removeAttributes
+    p.videoIncluded = patch.videoIncluded.map { NSNumber(value: $0) }
     var message: NSString?
     guard files.apply(toCreated: handle, patch: p, message: &message) else { return false }
     if let message = message {

@@ -22,6 +22,17 @@
   XCTAssertEqualObjects(_report.mutations, (@[]), @"a refused change touches nothing");
 }
 
+- (void)testVideoIncludedIsReadAndWrittenAndYesWhenTheReportHasNoMember {
+  XCTAssertTrue([BGSFlutterReportOps readReport:_report].videoIncluded);
+  XCTAssertTrue([BGSFlutterReportOps setVideoIncluded:NO onReport:_report]);
+  XCTAssertFalse(_report.fakeVideoIncluded);
+  XCTAssertFalse([BGSFlutterReportOps readReport:_report].videoIncluded);
+  XCTAssertTrue([BGSFlutterReportOps setVideoIncluded:YES onReport:_report]);
+  XCTAssertTrue([BGSFlutterReportOps readReport:_report].videoIncluded);
+  // `videoIncluded` is @optional in the SDK's contract (7.2.0): a report without it is not written to.
+  XCTAssertFalse([BGSFlutterReportOps setVideoIncluded:NO onReport:[NSObject new]]);
+}
+
 - (void)testSeverityCrossesByValue {
   for (int64_t wire = 1; wire <= 5; wire++) {
     NSError *error = nil;

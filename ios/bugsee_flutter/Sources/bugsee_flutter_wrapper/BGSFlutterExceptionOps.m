@@ -17,7 +17,18 @@ static const NSInteger kMaxDomainLength = 256;
 - (void)logHandledName:(NSString *)name
                 reason:(NSString *)reason
                 domain:(NSString *)domain
-            skipFrames:(NSInteger)skipFrames {
+            skipFrames:(NSInteger)skipFrames
+         videoIncluded:(BOOL)videoIncluded {
+  if (!videoIncluded) {
+    NSMutableDictionary<NSString *, id> *options = [NSMutableDictionary dictionary];
+    options[BugseeReportOptionVideoIncluded] = @NO;
+    options[BugseeReportOptionSkipFrames] = @(skipFrames);
+    if (domain != nil) {
+      options[BugseeReportOptionDomain] = domain;
+    }
+    [Bugsee logException:name reason:reason options:options completion:nil];
+    return;
+  }
   [Bugsee logException:name reason:reason domain:domain skipFrames:skipFrames completion:nil];
 }
 
@@ -44,7 +55,8 @@ static BGSFlutterFacadeResult *Result(id value, NSString *code, NSString *messag
 + (BGSFlutterFacadeResult *)logWithSdk:(id<BGSFlutterExceptionSDK>)sdk
                                payload:(NSString *)payload
                                handled:(BOOL)handled
-                                domain:(NSString *)domain {
+                                domain:(NSString *)domain
+                         videoIncluded:(BOOL)videoIncluded {
   if (![payload isKindOfClass:[NSString class]] || payload.length == 0) {
     return Result(nil, BGSFlutterFacadeOps.invalidArgument, @"an exception needs its document");
   }
@@ -67,7 +79,7 @@ static BGSFlutterFacadeResult *Result(id value, NSString *code, NSString *messag
     if (handled) {
       // skipFrames 0: the stack the SDK records is the platform thread's, not the app's; the Dart
       // frames are in the document.
-      [sdk logHandledName:kExceptionName reason:payload domain:domain skipFrames:0];
+      [sdk logHandledName:kExceptionName reason:payload domain:domain skipFrames:0 videoIncluded:videoIncluded];
     } else {
       // The SDK has no domain on this path: it is dropped (doc/exceptions.md).
       [sdk logUnhandledName:kExceptionName reason:payload];

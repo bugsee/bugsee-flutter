@@ -1,6 +1,6 @@
 {
   "buildConfiguration" : "release",
-  "generatedAt" : "2026-11-16T19:43:51Z",
+  "generatedAt" : "2026-12-07T10:04:31Z",
   "manifestVersion" : 1,
   "options" : [
     {
@@ -590,5 +590,5 @@
     }
   ],
   "sdk" : "ios",
-  "sdkVersion" : "7.1.0"
+  "sdkVersion" : "7.2.0"
 }

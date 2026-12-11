@@ -1,8 +1,8 @@
 {
   "_comment": "Extracted from the native SDK sources by scripts/extract_option_docs.dart; do not edit by hand. The prose of the typed BugseeOptions doc comments (scripts/generate_options.dart).",
   "sources": {
-    "android": "v7.6.1@95a968c01",
-    "ios": "origin/release@b65bdca06"
+    "android": "v7.7.0@8af0df222",
+    "ios": "origin/release@b1a7440e0"
   },
   "docs": {
     "com.bugsee.option.capture.avplayer": {
@@ -39,7 +39,7 @@
       "iosProperty": "Automatically capture logs: the console (stdout, stderr), CocoaLumberjack, the WebView console, and console output that wrappers forward. Lines sent with `+[Bugsee log:]` are recorded regardless."
     },
     "com.bugsee.option.capture.logs.allsources": {
-      "android": "This option controls whether only the default logging sources are used (which is sufficient in most scenarios), or whether the all possible logging sources are being queried (system, radio, etc.)."
+      "android": "Has no effect. The log reader always runs a single `logcat` child over the default buffers; this option is not read anywhere, so setting it to `true` changes neither the command line nor the captured lines.\n\nKept only so existing configurations keep loading (an unregistered key is rejected). Querying every logcat buffer (radio, events, kernel, ...) is deliberately not implemented: those lines cannot be attributed to a buffer or filtered by privacy policy afterwards.\n\n@deprecated Has no effect and will be removed."
     },
     "com.bugsee.option.capture.logs.level": {
       "android": "Minimum log level to capture."
@@ -223,7 +223,7 @@
       "iosProperty": "Detect app exit triggered by user (i.e. when app's preview is swiped up to close the app). If TRUE, Bugsee will detect app exit and create a report."
     },
     "com.bugsee.option.detect.exit.bg_low_memory_as_error": {
-      "android": "When low-memory kills are detected (see `detect.exit.low_memory`), report a kill of a process that was NOT in the foreground at death as a non-fatal error instead of the default crash. Background low-memory kills are routine on modern Android (cached, frozen or FCM-woken processes are reclaimed all the time), so counting them as crashes can inflate the crash rate; Play Console's user-perceived LMK metric counts foreground kills only. Set this to `true` to report background low-memory kills as non-fatal errors. Foreground low-memory kills are reported as crashes either way.\n\n\"Foreground\" means the process importance at death was `IMPORTANCE_FOREGROUND` or `IMPORTANCE_FOREGROUND_SERVICE`; visible and perceptible processes count as background. The option applies only on devices that report low-memory kills (`ActivityManager.isLowMemoryKillReportSupported()`); elsewhere a background `SIGKILL` is already reported as a non-fatal error whatever this option says."
+      "android": "When low-memory kills are detected (see `detect.exit.low_memory`), report a kill of a process that was NOT in the foreground at death as a non-fatal error instead of the default crash. Background low-memory kills are routine on modern Android (cached, frozen or FCM-woken processes are reclaimed all the time), so counting them as crashes can inflate the crash rate; Play Console's user-perceived LMK metric counts foreground kills only. Set this to `true` to report background low-memory kills as non-fatal errors. Foreground low-memory kills are reported as crashes either way.\n\n\"Foreground\" means the process importance at death was `IMPORTANCE_FOREGROUND` or `IMPORTANCE_FOREGROUND_SERVICE`; visible and perceptible processes count as background. The option applies only on devices that report low-memory kills (`ActivityManager.isLowMemoryKillReportSupported()`); elsewhere a background `SIGKILL` is already reported as a non-fatal error whatever this option says.\n\nThe same classification applies to memory-limit kills (see `detect.exit.memory_limit`)."
     },
     "com.bugsee.option.detect.exit.dependency_died": {
       "android": "Detect and report exits caused by a dependency process dying."
@@ -233,6 +233,9 @@
     },
     "com.bugsee.option.detect.exit.low_memory": {
       "android": "Detect and report exits caused by low memory (OOM killer)."
+    },
+    "com.bugsee.option.detect.exit.memory_limit": {
+      "android": "Detect and report exits caused by the platform Memory Limiter (Android 17+), which terminates an app that keeps allocating past its per-app memory limit. The kill is recovered on the next launch from `ApplicationExitInfo`: reason `REASON_MEMORY_LIMITER` (API 37.2+) or `REASON_OTHER` whose description contains `\"MemoryLimiter:\"` (e.g. `\"[KILL PID] MemoryLimiter:AnonSwap\"`). Reported under the domain `AppExit::MemoryLimit`, as a crash unless `detect.exit.bg_low_memory_as_error` applies. When this option is `false` such a kill is not reported at all (it is not reported as \"other\" either)."
     },
     "com.bugsee.option.detect.exit.not_responding": {
       "android": "Detect and report exits caused by the app not responding (ANR)."

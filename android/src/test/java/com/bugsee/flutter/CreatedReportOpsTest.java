@@ -1,6 +1,7 @@
 package com.bugsee.flutter;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -108,6 +109,21 @@ public class CreatedReportOpsTest {
         assertEquals("bug", s.type);
         assertEquals(Arrays.asList("x.txt"), s.attachmentNames);
         assertEquals(Arrays.asList(0), s.screenshotDisplayIds);
+    }
+
+    @Test
+    public void theVideoFlagIsReadAndAPatchSetsItOrLeavesIt() throws Exception {
+        assertTrue(CreatedReportOps.read(report).videoIncluded);
+        final CreatedReportOps.Patch leave = new CreatedReportOps.Patch();
+        leave.setSummary = true;
+        leave.summary = "s";
+        CreatedReportOps.apply(report, leave);
+        assertTrue("an absent flag leaves it", state.videoIncluded);
+        final CreatedReportOps.Patch p = new CreatedReportOps.Patch();
+        p.videoIncluded = Boolean.FALSE;
+        CreatedReportOps.apply(report, p);
+        assertFalse(state.videoIncluded);
+        assertFalse(CreatedReportOps.read(report).videoIncluded);
     }
 
     @Test

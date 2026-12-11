@@ -210,6 +210,7 @@ class ReportSnapshotMessage {
     required this.attributes,
     required this.attachments,
     required this.screenshots,
+    required this.videoIncluded,
   });
 
   String id;
@@ -231,6 +232,10 @@ class ReportSnapshotMessage {
 
   /// The displays that hold a screenshot, ascending by display id.
   List<ReportScreenshotMessage> screenshots;
+
+  /// Whether the captured video goes into the bundle (Android 7.7.0 `Report.isVideoIncluded`, iOS
+  /// 7.2.0 `BGSReportContract.videoIncluded`, an optional member there). True when the SDK has none.
+  bool videoIncluded;
 }
 
 /// A read of a report made by `createReport` (workbook 7.3 plus the SDKs' own creation APIs). iOS
@@ -249,6 +254,7 @@ class CreatedReportSnapshotMessage {
     required this.attributes,
     required this.attachmentNames,
     required this.screenshotDisplayIds,
+    required this.videoIncluded,
   });
 
   String reportId;
@@ -260,6 +266,10 @@ class CreatedReportSnapshotMessage {
   Map<String, Object> attributes;
   List<String> attachmentNames;
   List<int> screenshotDisplayIds;
+
+  /// Whether the captured video goes into the report (Android `Report.isVideoIncluded`, iOS
+  /// `BugseeExtendedReport.videoIncluded`).
+  bool videoIncluded;
 }
 
 /// Edits to a created report, validated as a WHOLE before any is applied (one bad field changes
@@ -276,6 +286,7 @@ class CreatedReportPatchMessage {
     this.clearAttributes = false,
     this.attributes,
     this.removeAttributes,
+    this.videoIncluded,
   });
 
   bool setSummary;
@@ -293,6 +304,9 @@ class CreatedReportPatchMessage {
   bool clearAttributes;
   Map<String, Object>? attributes;
   List<String>? removeAttributes;
+
+  /// Sets whether the captured video goes into the report when not null.
+  bool? videoIncluded;
 }
 
 /// What native did with a launch request. Strings, not an enum: Pigeon sends an enum as its
@@ -511,6 +525,11 @@ abstract class BugseeBridgeHostApi {
 
   bool reportClearAttributes(String handle);
 
+  /// Android 7.7.0 `Report.setVideoIncluded`, iOS 7.2.0 `videoIncluded`: false leaves the captured
+  /// video out of THIS report's bundle (the manifest then says `excluded_by_app`), true puts it back;
+  /// the last value set before the report is submitted wins.
+  bool reportSetVideoIncluded(String handle, bool included);
+
   // ---- Attachments and screenshots of a handler's report (Phase 6; workbook 7.3.3, report-contract
   // "path-first"). The file work is native: a path crosses, never a stream or a bitmap, and bytes
   // only up to a small cap (see `kMaxAttachmentBytes` in Dart). These run on a background thread (a
@@ -579,7 +598,7 @@ abstract class BugseeBridgeHostApi {
   bool createdReportApply(String handle, CreatedReportPatchMessage patch);
 
   /// Copies the file at [path] into the report (never moves it). iOS keeps the bytes in memory
-  /// until upload and its SDK takes at most 3 files of 3 MiB (see doc/api-surface.md); a refusal
+  /// until upload; a report holds at most 5 files of 3 MiB on both SDKs (7.7.0 / 7.2.0, see doc/api-surface.md); a refusal
   /// is `limit` / `too-large`.
   @async
   String? createdReportAddAttachment(
@@ -718,12 +737,15 @@ abstract class BugseeBridgeHostApi {
     List<String>? labels,
   );
 
-  /// Creates and uploads a report with no UI. A no-op before the SDK is launched.
+  /// Creates and uploads a report with no UI. A no-op before the SDK is launched. [videoIncluded]
+  /// false is the per-call option of Android 7.7.0 (`ReportOptions.VideoIncluded`) and iOS 7.2.0
+  /// (`BugseeReportOptionVideoIncluded`): this report is made without the video; true passes no option.
   void upload(
     String summary,
     String description,
     int? severity,
     List<String>? labels,
+    bool videoIncluded,
   );
 
   // ---- Network capture (Phase 5b). Unlike the rest of the facade this one runs on a background thread.
@@ -773,8 +795,17 @@ abstract class BugseeBridgeHostApi {
   /// is written by the SDK on the calling thread, which snapshots the capture ring: up to a couple
   /// of seconds on the platform thread would be jank or an ANR) and replies when it ran; a full queue
   /// answers `false`. iOS answers at once on the platform thread.
+  ///
+  /// [videoIncluded] false leaves the video out of an ERROR report (the per-call option of Android
+  /// 7.7.0 and iOS 7.2.0); a crash report ([handled] false) ignores it on both SDKs, so native does not
+  /// pass it there. True passes no option.
   @async
-  bool logException(String payload, bool handled, String? domain);
+  bool logException(
+    String payload,
+    bool handled,
+    String? domain,
+    bool videoIncluded,
+  );
 }
 
 /// Native calls Dart. Always from the platform (main) thread.

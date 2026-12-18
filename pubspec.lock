@@ -203,10 +203,10 @@ packages:
     dependency: "direct dev"
     description:
       name: native_stack_traces
-      sha256: "03a846b4fcb0227e53e0f44d2f76978c59457a42e6160224eb4e6e25f9a519cd"
+      sha256: "12d2da106f2466c29983ff3dab24299550585c03950dde8068d6c17c07351c34"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.1"
+    version: "0.7.3"
   path:
     dependency: transitive
     description:

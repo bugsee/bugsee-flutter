@@ -91,6 +91,29 @@ List<String> metadataJobViolations(String where, String job, bool publishes) {
       );
     }
   }
+  // The action's inputs: exactly these three, with these values (no allow-prerelease, no bucket override).
+  final withAt = RegExp(r'^        with:\s*$', multiLine: true).firstMatch(job);
+  final inputs = <String, String>{};
+  if (withAt != null) {
+    for (final l in job.substring(withAt.end).split('\n')) {
+      if (l.trim().isEmpty) continue;
+      final m = RegExp(r'^          ([A-Za-z0-9_-]+):\s*(.*?)\s*$')
+          .firstMatch(l);
+      if (m == null) break;
+      inputs[m.group(1)!] = m.group(2)!;
+    }
+  }
+  const wantInputs = {
+    'sdk': 'flutter',
+    'version': r'${{ needs.publish-core.outputs.version }}',
+    'role-to-assume': r'${{ vars.SDK_METADATA_ROLE_ARN }}',
+  };
+  if (inputs.length != wantInputs.length ||
+      wantInputs.entries.any((e) => inputs[e.key] != e.value)) {
+    out.add(
+      '$where: the action `with:` must be exactly sdk: flutter, the publish-core version output and the SDK_METADATA_ROLE_ARN variable',
+    );
+  }
   // Any syntax: `run:`, `- run:`, `{run: ...}`; every `uses` key (flow style too) must be a full SHA.
   if (RegExp(r'\brun\s*:').hasMatch(job)) {
     out.add('$where: the SDK metadata job takes no run step');
@@ -847,6 +870,33 @@ void main() {
           ),
         ),
         contains(contains('full commit SHA')),
+      );
+      // The action inputs: a wrong sdk, an extra input, a version from another source.
+      expect(
+        v('release.yml', swap(release, 'sdk: flutter', 'sdk: android')),
+        contains(contains('`with:` must be exactly')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            '          sdk: flutter\n',
+            '          sdk: flutter\n          allow-prerelease: true\n',
+          ),
+        ),
+        contains(contains('`with:` must be exactly')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            r'${{ needs.publish-core.outputs.version }}',
+            r'${{ needs.gate.outputs.version }}',
+          ),
+        ),
+        contains(contains('`with:` must be exactly')),
       );
       // Flow-style run step, uppercase secrets, second unpinned uses, second step.
       final stepsHead = '    steps:\n      - uses: bugsee/.github';

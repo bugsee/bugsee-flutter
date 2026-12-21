@@ -118,6 +118,7 @@ never tags or publishes. The one-time setup (step 0) is by hand on pub.dev and G
      GitHub Actions, repository `bugsee/bugsee-flutter`, tag pattern `v{{version}}`; tick "Require GitHub Actions environment" with `pub.dev`.
    - GitHub, Settings, Environments: create `pub.dev` with required reviewers, and "deployment branches and tags" limited to the `v*` tags.
    - GitHub, Settings, Rules, tags: a ruleset on `v*` so only maintainers can create tags and nobody can move or delete one.
+   - GitHub, Settings, Environments: create `sdk-metadata` and set its variable `SDK_METADATA_ROLE_ARN` (the AWS role the OIDC token assumes, set up separately); until then the `update-sdk-metadata` job warns and does nothing.
    - Rehearse: Actions, `release`, Run workflow, `dryRun` true (needs `release.yml` on the default branch). It runs the gate only (with the dry runs of both packages); the publish jobs run on a tag push only, so the first real run is the first time the environment approval, OIDC and the upload are exercised.
 
 1. **Decide** the open questions above (publish or not, name and publisher, the first version, the default branch).
@@ -139,7 +140,7 @@ never tags or publishes. The one-time setup (step 0) is by hand on pub.dev and G
    ```
 7. **Tag and let the workflow publish.** On `main`, with `ci-ok` green on the release commit, push the tag `v<version>` (the form the 9.x tags use;
    `git tag -s v<version> && git push origin v<version>`). `release.yml` runs the gate, waits for the `pub.dev` environment approval, publishes the
-   core, waits until it is live, then publishes the feedback package. Manual fallback if the workflow cannot be used: the core first (`flutter pub
+   core, waits until it is live, then publishes the feedback package; once the core is published, the `update-sdk-metadata` job raises `latest` in `https://download.bugsee.com/sdk/meta/flutter/versions.json` (its own job, holding only an AWS OIDC token). Manual fallback if the workflow cannot be used: the core first (`flutter pub
    publish` from the repository root), wait until it is live on pub.dev, then `scripts/publish_feedback.sh --publish`.
 8. **Release notes.** Write the GitHub release for the tag from the CHANGELOG.
 9. **After:** check the pub.dev pages (README rendering, scores, the Platforms and SDK tabs), install from pub.dev into a clean app on both platforms,

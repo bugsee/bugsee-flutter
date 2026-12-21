@@ -30,6 +30,65 @@ Map<String, String> jobsOf(String live) {
   };
 }
 
+/// Why the `update-sdk-metadata` job of release.yml breaks its rule: it needs `publish-core`, runs on a
+/// tag push only, in the `sdk-metadata` environment, holds exactly `id-token: write` (nothing else),
+/// has no `run:` step and no checkout, and calls the shared action pinned by a full commit SHA.
+List<String> metadataJobViolations(String where, String job, bool publishes) {
+  final out = <String>[];
+  if (publishes) out.add('$where: the SDK metadata job must not publish');
+  final needs = RegExp(
+    r'^    needs: \[([^\]]*)\]',
+    multiLine: true,
+  ).firstMatch(job);
+  if (needs == null ||
+      !needs
+          .group(1)!
+          .split(',')
+          .map((e) => e.trim())
+          .contains('publish-core')) {
+    out.add('$where: the SDK metadata job must need publish-core');
+  }
+  final jobIf = RegExp(r'^    if: (.*)$', multiLine: true).firstMatch(job);
+  if (jobIf == null ||
+      jobIf.group(1)!.trim() != "github.event_name == 'push'") {
+    out.add(
+      "$where: the SDK metadata job must run on a tag push only (if: github.event_name == 'push')",
+    );
+  }
+  if (!RegExp(
+    r'^    environment: sdk-metadata\s*$',
+    multiLine: true,
+  ).hasMatch(job)) {
+    out.add(
+      '$where: the SDK metadata job must run in `environment: sdk-metadata`',
+    );
+  }
+  if (!RegExp(
+    r'^    permissions:\n      id-token: write\n(?!      )',
+    multiLine: true,
+  ).hasMatch(job)) {
+    out.add(
+      '$where: the SDK metadata job permissions must be exactly id-token: write',
+    );
+  }
+  if (RegExp(r'^\s+(?:- )?run:', multiLine: true).hasMatch(job) ||
+      job.contains('actions/checkout') ||
+      job.contains('secrets') ||
+      job.contains('continue-on-error')) {
+    out.add(
+      '$where: the SDK metadata job takes no run step, checkout, secret or continue-on-error',
+    );
+  }
+  if (!RegExp(
+    r'uses: bugsee/\.github/actions/update-sdk-metadata@[0-9a-f]{40}\b',
+  ).hasMatch(job)) {
+    out.add(
+      '$where: the SDK metadata action must be pinned by a full commit SHA',
+    );
+  }
+  return out;
+}
+
 /// Why [text] (workflow file [name]) breaks the publishing rule, or an empty list.
 ///
 /// Only `release.yml` publishes: a real publish (a `pub publish` that is neither `--dry-run` nor
@@ -63,6 +122,12 @@ List<String> publishViolations(String name, String text) {
       multiLine: true,
     ).hasMatch(job);
     final where = '$name job ${e.key}';
+    if (isRelease && e.key == 'update-sdk-metadata') {
+      // The one job besides the publishing ones that may hold id-token: its own AWS token, no
+      // pub.dev credential. It publishes nothing and follows the core on a tag push only.
+      out.addAll(metadataJobViolations(where, job, real.isNotEmpty));
+      continue;
+    }
     if (real.isNotEmpty && !isRelease) {
       out.add('$where: only release.yml publishes');
     }
@@ -623,7 +688,12 @@ void main() {
       }
       // release.yml really has them (a rule that matched nothing would pass vacuously).
       final jobs = jobsOf(liveOf(read('.github/workflows/release.yml')));
-      expect(jobs.keys, ['gate', 'publish-core', 'publish-feedback']);
+      expect(jobs.keys, [
+        'gate',
+        'publish-core',
+        'publish-feedback',
+        'update-sdk-metadata',
+      ]);
       expect(jobs['publish-core'], contains('flutter pub publish --force'));
       expect(
         jobs['publish-feedback'],
@@ -711,6 +781,60 @@ void main() {
           ),
         ),
         contains(contains('outside a publishing job')),
+      );
+      // The SDK metadata job: broken in each way it is guarded against.
+      final meta = v(
+        'release.yml',
+        swap(release, 'needs: [publish-core]', 'needs: [gate]'),
+      );
+      expect(meta, contains(contains('must need publish-core')));
+      expect(
+        v('release.yml', swap(release, '    environment: sdk-metadata\n', '')),
+        contains(contains('environment: sdk-metadata')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            '    permissions:\n      id-token: write\n    steps:\n      - uses: bugsee',
+            '    permissions:\n      id-token: write\n      contents: read\n    steps:\n      - uses: bugsee',
+          ),
+        ),
+        contains(contains('exactly id-token: write')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            "    needs: [publish-core]\n    if: github.event_name == 'push'\n    runs-on: ubuntu-24.04",
+            "    needs: [publish-core]\n    runs-on: ubuntu-24.04",
+          ),
+        ),
+        contains(contains('tag push only')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            'update-sdk-metadata@20b088fb7771a07dea93f15a3be4657eea3c0d56',
+            'update-sdk-metadata@main',
+          ),
+        ),
+        contains(contains('full commit SHA')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            '    steps:\n      - uses: bugsee/.github',
+            '    steps:\n      - run: echo hi\n      - uses: bugsee/.github',
+          ),
+        ),
+        contains(contains('no run step')),
       );
       // A real publish that a manual run would reach.
       expect(

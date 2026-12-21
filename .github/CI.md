@@ -3,7 +3,7 @@
 Only `release.yml` publishes (pub.dev, on a pushed version tag; see "Releases" below). Nothing else here publishes, tags or
 deploys. All workflows except `claude-review.yml` (owned by the org's shared workflow, which needs
 `pull-requests`/`issues` write, `id-token` write and a secret) use top-level `permissions: contents: read`
-and checkout with `persist-credentials: false`; the one other permission is `id-token: write` on the two publishing jobs of `release.yml`.
+and checkout with `persist-credentials: false`; the one other permission is `id-token: write` on the two publishing jobs and the `update-sdk-metadata` job of `release.yml`.
 
 ## Workflows
 
@@ -11,7 +11,7 @@ and checkout with `persist-credentials: false`; the one other permission is `id-
 |---|---|---|
 | `ci.yml` | PR, push to `main` | Format, bridge and option codegen, analyze + test + iOS build, Android APK build, `pub publish --dry-run`, the `pana` score, and the aggregate `ci-ok` |
 | `native-pins.yml` | weekly (Mon 06:17 UTC), manual | Verifies the pins in `native-versions.json` still exist upstream, and that the vendored option manifests are still the SDKs' published ones (`dart scripts/sync_option_manifests.dart --check`). Network checks live only here, never in PR CI |
-| `release.yml` | push of a tag `v<version>`, manual (always a dry run) | The release: gate, then publish `bugsee_flutter`, then `bugsee_flutter_feedback`, to pub.dev with OIDC. See "Releases" |
+| `release.yml` | push of a tag `v<version>`, manual (always a dry run) | The release: gate, then publish `bugsee_flutter`, then `bugsee_flutter_feedback`, to pub.dev with OIDC, then update the SDK version file. See "Releases" |
 | `claude-review.yml` | PR opened / updated | Calls the shared org review workflow. Advisory; do not require it (needs an org secret, unavailable to fork PRs). Do not edit it here |
 
 ### `ci.yml` jobs and check names
@@ -157,6 +157,7 @@ in the first step) runs the `gate` only (it includes the dry runs of both packag
 | `gate` | | `contents: read`, `checks: read` | The tag's commit is reachable from `origin/main`; `scripts/check_release.sh` (tag == both pubspec versions == both CHANGELOG top entries; the wrapper identity, the feedback lower bound and the pins are compared by the `flutter test` below); a successful `ci-ok` check run exists on the commit (so the iOS and Android builds were green); then on the floor Flutter: format, both Pigeon checks, the option registry check, `flutter analyze` and `flutter test` (root and feedback package), `flutter pub publish --dry-run`, the core archive through `scripts/check_pub_archive.sh`, `scripts/publish_feedback.sh` (dry run) and the pana score of the core (`scripts/pana_check.sh .`). Holds no token and no environment |
 | `publish-core` | `gate`; tag push only | `contents: read`, `id-token: write`; `environment: pub.dev` | `dart-lang/setup-dart` (it exchanges the runner's OIDC token for the pub.dev credential, `PUB_TOKEN`; `subosito/flutter-action` does not), then `flutter pub publish --force` of `bugsee_flutter` (skipped when that version is already live: a re-run is safe) |
 | `publish-feedback` | `gate`, `publish-core`; tag push only | the same; same environment | Waits (`scripts/pub_dev_status.sh wait`, 20 minutes) until the core version is live on pub.dev, then the pana score of the feedback package (`scripts/pana_check.sh packages/bugsee_flutter_feedback`: below the bar it stops this package before anything is uploaded), then `dart-lang/setup-dart` (the credential is short-lived, so it is minted after the wait), then `scripts/publish_feedback.sh --publish --yes`: it refuses a dirty tree and publishes from a copy of the TRACKED files (see its header). Skipped with a warning and a step summary when the package does not exist on pub.dev yet (below); skipped when that version is live |
+| `update-sdk-metadata` | `publish-core`; tag push only | `id-token: write` only; `environment: sdk-metadata` | Runs the shared action `bugsee/.github/actions/update-sdk-metadata` (pinned by SHA, bugsee/.github#14) with `sdk: flutter`, the released version (`publish-core`'s `version` output, which is the gate's tag-derived version) and `vars.SDK_METADATA_ROLE_ARN`, to keep `latest` in `https://download.bugsee.com/sdk/meta/flutter/versions.json` current. No checkout, no pub.dev credential, no secret: its only credential is its AWS OIDC token. Never runs on a rehearsal. Until `SDK_METADATA_ROLE_ARN` is set on the `sdk-metadata` environment it warns and does nothing |
 
 - **Concurrency.** Tag pushes share the group `release`, never cancelled: a running release finishes first. GitHub keeps one running and ONE pending run per group, so a third tag push replaces the pending one (re-push it). A rehearsal has a group of its own (`release-dry-<run id>`) and cannot displace a release.
 - **The checked commit is the published one.** The publish jobs check out `github.sha`, not the tag's current target, so a tag moved after the gate publishes nothing unchecked.
@@ -164,7 +165,7 @@ in the first step) runs the `gate` only (it includes the dry runs of both packag
   of `bugsee_flutter_feedback` is published by hand once (PLAN.md, release checklist). Until then `publish-feedback` publishes nothing and says so
   (the core is already out by then). After the manual publish and enabling automated publishing, the next tag publishes it.
 - **Guards.** `test/native_versions_test.dart` ("workflows"): only `release.yml` publishes; a publishing job is under `environment: pub.dev`,
-  holds `id-token: write`, needs `gate`, and publishes in a step that runs on a tag push only; `id-token: write` appears nowhere else (mutation
+  holds `id-token: write`, needs `gate`, and publishes in a step that runs on a tag push only; `id-token: write` appears nowhere else but the `update-sdk-metadata` job, which must need `publish-core`, run on a tag push only in `environment: sdk-metadata`, hold exactly `id-token: write`, have no `run` step, checkout or secret, and pin the action by full SHA (mutation
   tests show each break failing); the gate repeats `ci.yml`'s format and codegen commands. `test/release_scripts_test.dart` runs both scripts
   (the pub.dev one against a local server). `scripts/pub_dev_status.sh` treats anything but 200/404 as an error, never as "not there".
 - **Manual fallback.** From a clean checkout of the tag on the floor Flutter: `flutter pub publish` for the core, wait until it is live, then

@@ -17,7 +17,7 @@ errors.
 | | |
 |---|---|
 | Flutter / Dart | 3.50.0 or newer / 3.14 or newer |
-| Android | `minSdk` 21; JDK 17 or 21 for the build (what CI runs and the SDK documents; the example also built a debug APK with JDK 25 once, on Gradle 9.3.1, measured, not a supported set); Android Gradle Plugin 9 with the Gradle it needs: keep what `flutter create` of 3.50 generates (AGP 9.3.1, Gradle 9.5.0; Flutter 3.50 knows AGP up to 9.4), see below; the Bugsee Gradle plugin **4.1.1** (mandatory, see below) |
+| Android | `minSdk` 21; JDK 17 or 21 for the build (what CI runs and the SDK documents; the example also built a debug APK with JDK 25 once, on Gradle 9.3.1, measured, not a supported set); Android Gradle Plugin 9 with the Gradle it needs: keep what `flutter create` of 3.50 generates (AGP 9.3.1, Gradle 9.5.0; Flutter 3.50 knows AGP up to 9.4), see below; the Bugsee Gradle plugin **4.1.2** (mandatory, see below) |
 | iOS | 15.0 or newer; Swift Package Manager only (no CocoaPods: Bugsee publishes no pod and this plugin has no podspec) |
 | Native SDKs | Android `7.7.0`, iOS `7.2.0` (pinned in [`native-versions.json`](native-versions.json)) |
 | Not covered | web, desktop (the calls do nothing there), tvOS, visionOS, the Android leak module |
@@ -29,23 +29,23 @@ Plugin 9 and `material_ui`. The plugin is also SwiftPM-only, so `flutter pub get
 
 ```yaml
 dependencies:
-  bugsee_flutter: ^10.0.0-beta.1
+  bugsee_flutter: ^10.0.0-beta.2
 ```
 
 A prerelease is not selected by a plain `^9.0.0` or by `flutter pub add bugsee_flutter` while a stable 9.x exists: ask for it
-explicitly, as above (`flutter pub add bugsee_flutter:^10.0.0-beta.1`).
+explicitly, as above (`flutter pub add bugsee_flutter:^10.0.0-beta.2`).
 
 The feedback package (below) is not on pub.dev yet. Until it is, add it from the repository tag, next to the hosted core (no
 `dependency_overrides:` needed):
 
 ```yaml
 dependencies:
-  bugsee_flutter: ^10.0.0-beta.1
+  bugsee_flutter: ^10.0.0-beta.2
   bugsee_flutter_feedback:
     git:
       url: https://github.com/bugsee/bugsee-flutter.git
       path: packages/bugsee_flutter_feedback
-      ref: v10.0.0-beta.1
+      ref: v10.0.0-beta.2
 ```
 
 ### Android
@@ -57,7 +57,7 @@ dependencies:
    plugins {
        id("dev.flutter.flutter-plugin-loader") version "1.0.0"
        id("com.android.application") version "9.3.1" apply false   // what the Flutter 3.50 template generates (AGP 9); keep your own version
-       id("com.bugsee.android.gradle") version "4.1.1" apply false   // the version this release is tested with
+       id("com.bugsee.android.gradle") version "4.1.2" apply false   // the version this release is tested with
    }
    ```
 
@@ -74,13 +74,13 @@ dependencies:
    This package asks nothing of the AGP and Gradle versions beyond what Flutter 3.50 itself supports: do not change your app's pair for it (an AGP needs a minimum
    Gradle: 9.3 needs 9.5.0, 9.5 needs 9.6.0). The pair the example app builds with in CI (`example/android`) is only what is tested here, not a requirement.
 
-   (Groovy: `id 'com.bugsee.android.gradle' version '4.1.1' apply false` in `settings.gradle`, `id 'com.bugsee.android.gradle'` in `app/build.gradle`.)
+   (Groovy: `id 'com.bugsee.android.gradle' version '4.1.2' apply false` in `settings.gradle`, `id 'com.bugsee.android.gradle'` in `app/build.gradle`.)
 
 2. Build with a JDK 17 or 21 (`JAVA_HOME`, and `org.gradle.java.home` in `gradle.properties` to pin it; JDK 25 is not part of the supported set).
 
    Plugin 4.1.0 declares its task ordering itself ([bugsee-android-gradle-plugin#33](https://github.com/bugsee/bugsee-android-gradle-plugin/issues/33),
    fixed): the ordering snippet that 4.0.x needed on Gradle 8.14 (the old Flutter template) is gone (debug, release and profile builds of the example were measured
-   without it). On an older plugin the build fails Gradle task validation on `injectBugsee<Variant>BuildId`: use 4.1.1.
+   without it). On an older plugin the build fails Gradle task validation on `injectBugsee<Variant>BuildId`: use 4.1.2.
 
 3. **Turn on the native symbol upload** in `android/app/build.gradle.kts` (the Bugsee plugin has it OFF by default):
 

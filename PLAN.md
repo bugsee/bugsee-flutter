@@ -1,6 +1,6 @@
 # Bugsee Flutter SDK 10.x: project status
 
-The 7.x rewrite of `bugsee_flutter` (package version `10.0.0-beta.1`, unpublished) on `main` (formerly the `nextgen` branch, kept as the archive), plus the separate
+The 7.x rewrite of `bugsee_flutter` (package version `10.0.0-beta.2`; `10.0.0-beta.1` is on pub.dev, the feedback package is not yet) on `main` (formerly the `nextgen` branch, kept as the archive), plus the separate
 `bugsee_flutter_feedback` package. **The implementation is feature complete and merged**; what remains is the owner's decisions, the
 known gaps below and the release itself. Sources: the wrapper workbook (`sdk/wrapper-workbook` in `bugsee/specs`, the authoritative
 order of work; how it is met: [doc/workbook-conformance.md](doc/workbook-conformance.md)), the wrapper, options, report and identity specs in the
@@ -40,7 +40,7 @@ Contents: [Status](#status) | [Decisions taken](#decisions-taken) | [Open decisi
 | D5 | **Flutter floor 3.50.0 / Dart 3.14.0** (moved from 3.41.0 / 3.11.0 on 2026-11-12, user decision for the 10.0 major: Direct Interop, AGP 9, `material_ui`; the rest of this row is the measurement behind the old floor, which is now the lowest the SwiftPM-only plugin could have). The plugin is SwiftPM-only, so `flutter pub get` fails on Linux and Windows with "only Swift Package Manager compatible" before 3.41.0. Measured on CI (Linux): 3.27.0/3.27.4, 3.29.0/3.29.3, 3.32.0/3.32.8, 3.35.0/3.35.7, 3.38.0/3.38.9/3.38.10 fail; 3.41.0, 3.41.9, 3.44.0, 3.44.9, 3.47.7 pass (no stable 3.39 or 3.40). Competitor floors (pub.dev, 2026-10-20): Sentry >=3.44, Firebase and Datadog >=3.27, Bugsnag, Shake and Embrace >=3.10, Instabug >=1.17. macOS developers on older Flutter could enable SwiftPM by hand; unsupported | the SwiftPM minimum (3.41.0) is a consequence of D2; the 3.50.0 floor is a choice (this row's first sentence) |
 | D6 | **A clean break from 9.x**: a new facade, typed `BugseeOptions`, `LaunchResult`; migration guide instead of a shim ([doc/migration-from-9x.md](doc/migration-from-9x.md)) | the 9.x API wraps 6.x SDK concepts (pause/resume, appearance, flat option keys) |
 | D7 | **Pigeon** for the bridge (typed host API, Dart/Java/Swift committed, version pinned); **no Pigeon enum**: enums cross by SDK value or name | Pigeon sends ordinals; workbook 7.4 |
-| D8 | **The app applies the Bugsee Gradle plugin** (4.1.1, mandatory, not autolinkable), no ordering workaround is needed (upstream #33 is fixed in 4.1.0) | a Flutter plugin cannot apply a plugin to the app |
+| D8 | **The app applies the Bugsee Gradle plugin** (4.1.2, mandatory, not autolinkable), no ordering workaround is needed (upstream #33 is fixed in 4.1.0) | a Flutter plugin cannot apply a plugin to the app |
 | D9 | **Dart errors are filed as error reports by default** (`reportAsCrash: false`; `true` is an opt-in) | Dart errors never end the app; crash reports count against crash-free sessions and replace iOS's single stored crash report; RN files only fatal errors as crashes |
 | D10 | **Capture of what only Dart sees is opt-in and explicit** (`installNetworkCapture`, `installLogCapture`, `installErrorHandlers`), filters run in Dart first and fail closed | privacy; nothing changes for an app that does not call them |
 | D11 | **One pub workspace, two packages published separately** (core first, then feedback), one committed `pubspec.lock` at the root with `--enforce-lockfile` in CI, a hosted (not path) constraint between them, lock-step versions | lets the feedback package depend on the core without a path dependency or overrides |
@@ -53,7 +53,7 @@ Contents: [Status](#status) | [Decisions taken](#decisions-taken) | [Open decisi
 1. **A 9.x compatibility layer** (D3): offer a `bugsee.dart`-style shim over the 10.x facade, or none. The migration guide is written for
    "none".
 2. **Whether to publish**, and when. Both native pins are stable releases now (Android 7.7.0, iOS 7.2.0; the iOS pin was `7.0.0-beta7`, then `7.0.0`, until then), so a stable
-   `10.0.0` is no longer blocked by a beta dependency; **decided 2026-11-23: a beta first** (`10.0.0-beta.1`); the stable `10.0.0` follows the beta soak and the remaining device and backend verification.
+   `10.0.0` is no longer blocked by a beta dependency; **decided 2026-11-23: a beta first** (`10.0.0-beta.1`, published 2026-11-27; `10.0.0-beta.2` with Android 7.7.0, iOS 7.2.0 and Gradle plugin 4.1.2); the stable `10.0.0` follows the beta soak and the remaining device and backend verification.
 3. **pub.dev name and ownership.** `bugsee_flutter` exists on pub.dev (latest `9.0.4`, publisher `bugsee.com`), so 10.x continues that
    package. `bugsee_flutter_feedback` does not exist yet (checked 2026-10-22) and must be created under the same publisher.
 4. **Versioning of the first release**: `10.0.0-beta.1` first, `10.0.0` after the beta (was `10.0.0-dev.1`). The versions in `pubspec.yaml` (both packages), `wrapper_identity.dart`,
@@ -66,7 +66,7 @@ Contents: [Status](#status) | [Decisions taken](#decisions-taken) | [Open decisi
 
 ## Known gaps and filed issues
 
-State re-checked with `gh issue view` on 2026-11-17 (no state changed since 2026-11-06). The pins moved to Android 7.5.0 / plugin 4.1.0 on 2026-11-06, to 7.5.1 / 4.1.1 on 2026-11-12, to Android 7.6.0 / plugin 4.1.1 / iOS 7.1.0 on 2026-11-17, and to Android 7.7.0 / iOS 7.2.0 on 2026-12-08 (the state below was not re-checked then); the closed rows are kept with how each was verified, at the version it was verified on.
+State re-checked with `gh issue view` on 2026-11-17 (no state changed since 2026-11-06). The pins moved to Android 7.5.0 / plugin 4.1.0 on 2026-11-06, to 7.5.1 / 4.1.1 on 2026-11-12, to Android 7.6.0 / plugin 4.1.1 / iOS 7.1.0 on 2026-11-17, and to Android 7.7.0 / iOS 7.2.0 on 2026-12-08, to plugin 4.1.2 on 2026-12-21 (the state below was not re-checked then); the closed rows are kept with how each was verified, at the version it was verified on.
 
 | Issue | State | What |
 |---|---|---|

@@ -71,19 +71,42 @@ List<String> metadataJobViolations(String where, String job, bool publishes) {
       '$where: the SDK metadata job permissions must be exactly id-token: write',
     );
   }
-  if (RegExp(r'^\s+(?:- )?run:', multiLine: true).hasMatch(job) ||
-      job.contains('actions/checkout') ||
-      job.contains('secrets') ||
-      job.contains('continue-on-error')) {
+  // No YAML parser is a dependency of this repo (package:yaml is not in pubspec.lock), so this is
+  // structural text matching: block-style `steps:`, exactly one `- ` step, and that step is the action.
+  final stepsAt = RegExp(r'^    steps:\s*$', multiLine: true).firstMatch(job);
+  if (stepsAt == null) {
+    out.add('$where: the SDK metadata job needs a block-style `steps:` list');
+  } else {
+    final steps = job
+        .substring(stepsAt.end)
+        .split('\n')
+        .where((l) => RegExp(r'^      - ').hasMatch(l))
+        .toList();
+    if (steps.length != 1 ||
+        !RegExp(
+          r'^      - uses: bugsee/\.github/actions/update-sdk-metadata@[0-9a-f]{40}(\s+#.*)?$',
+        ).hasMatch(steps.single)) {
+      out.add(
+        '$where: the SDK metadata job must have exactly one step: the update-sdk-metadata action pinned by a full SHA',
+      );
+    }
+  }
+  // Any syntax: `run:`, `- run:`, `{run: ...}`; every `uses` key (flow style too) must be a full SHA.
+  if (RegExp(r'\brun\s*:').hasMatch(job)) {
+    out.add('$where: the SDK metadata job takes no run step');
+  }
+  final usesKeys = RegExp(r'\buses\s*:\s*(\S+)').allMatches(job).toList();
+  if (usesKeys.length != 1 ||
+      usesKeys.any((m) => !RegExp(r'@[0-9a-f]{40}$').hasMatch(m.group(1)!))) {
     out.add(
-      '$where: the SDK metadata job takes no run step, checkout, secret or continue-on-error',
+      '$where: every `uses:` of the SDK metadata job must be pinned by a full commit SHA',
     );
   }
-  if (!RegExp(
-    r'uses: bugsee/\.github/actions/update-sdk-metadata@[0-9a-f]{40}\b',
-  ).hasMatch(job)) {
+  if (RegExp('secrets', caseSensitive: false).hasMatch(job) ||
+      job.contains('actions/checkout') ||
+      job.contains('continue-on-error')) {
     out.add(
-      '$where: the SDK metadata action must be pinned by a full commit SHA',
+      '$where: the SDK metadata job takes no secret, checkout or continue-on-error',
     );
   }
   return out;
@@ -824,6 +847,58 @@ void main() {
           ),
         ),
         contains(contains('full commit SHA')),
+      );
+      // Flow-style run step, uppercase secrets, second unpinned uses, second step.
+      final stepsHead = '    steps:\n      - uses: bugsee/.github';
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            stepsHead,
+            '    steps:\n      - {run: echo hi}\n      - uses: bugsee/.github',
+          ),
+        ),
+        allOf(
+          contains(contains('no run step')),
+          contains(contains('exactly one step')),
+        ),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            'role-to-assume: \${{ vars.SDK_METADATA_ROLE_ARN }}',
+            'role-to-assume: \${{ vars.SDK_METADATA_ROLE_ARN }}\n          token: \${{ SECRETS.X }}',
+          ),
+        ),
+        contains(contains('no secret')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            stepsHead,
+            '    steps:\n      - uses: actions/cache@v4\n      - uses: bugsee/.github',
+          ),
+        ),
+        allOf(
+          contains(contains('full commit SHA')),
+          contains(contains('exactly one step')),
+        ),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            stepsHead,
+            '    steps:\n      - uses: actions/cache@0123456789012345678901234567890123456789\n      - uses: bugsee/.github',
+          ),
+        ),
+        contains(contains('exactly one step')),
       );
       expect(
         v(

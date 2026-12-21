@@ -118,7 +118,7 @@ never tags or publishes. The one-time setup (step 0) is by hand on pub.dev and G
      GitHub Actions, repository `bugsee/bugsee-flutter`, tag pattern `v{{version}}`; tick "Require GitHub Actions environment" with `pub.dev`.
    - GitHub, Settings, Environments: create `pub.dev` with required reviewers, and "deployment branches and tags" limited to the `v*` tags.
    - GitHub, Settings, Rules, tags: a ruleset on `v*` so only maintainers can create tags and nobody can move or delete one.
-   - GitHub, Settings, Environments: create `sdk-metadata` and set its variable `SDK_METADATA_ROLE_ARN` (the AWS role the OIDC token assumes, set up separately); limit its "deployment branches and tags" to the `v*` tags, the same as `pub.dev`, so only a tag-push run can enter it; until the variable is set the `update-sdk-metadata` job warns and does nothing.
+   - GitHub, Settings, Environments: create `sdk-metadata` and set its variable `SDK_METADATA_ROLE_ARN` (the AWS role the OIDC token assumes, set up separately); limit its "deployment branches and tags" to the `v*` tags, the same as `pub.dev`, so only a tag-push run can enter it; until the variable is set the `update-sdk-metadata` job fails (the core is already on pub.dev: set the variable, then *Re-run failed jobs*).
    - Rehearse: Actions, `release`, Run workflow, `dryRun` true (needs `release.yml` on the default branch). It runs the gate only (with the dry runs of both packages); the publish jobs run on a tag push only, so the first real run is the first time the environment approval, OIDC and the upload are exercised.
 
 1. **Decide** the open questions above (publish or not, name and publisher, the first version, the default branch).

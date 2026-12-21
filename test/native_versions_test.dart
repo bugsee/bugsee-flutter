@@ -94,12 +94,19 @@ List<String> metadataJobViolations(String where, String job, bool publishes) {
   // The action's inputs: exactly these three, with these values (no allow-prerelease, no bucket override).
   final withAt = RegExp(r'^        with:\s*$', multiLine: true).firstMatch(job);
   final inputs = <String, String>{};
+  var unreadInput = false;
   if (withAt != null) {
     for (final l in job.substring(withAt.end).split('\n')) {
       if (l.trim().isEmpty) continue;
+      // The mapping ends at the first line indented less than its entries.
+      if (l.length - l.trimLeft().length < 10) break;
       final m = RegExp(r'^          ([A-Za-z0-9_-]+):\s*(.*?)\s*$')
           .firstMatch(l);
-      if (m == null) break;
+      if (m == null) {
+        // a quoted key, a nested value, anything this reader cannot check
+        unreadInput = true;
+        continue;
+      }
       inputs[m.group(1)!] = m.group(2)!;
     }
   }
@@ -108,10 +115,21 @@ List<String> metadataJobViolations(String where, String job, bool publishes) {
     'version': r'${{ needs.publish-core.outputs.version }}',
     'role-to-assume': r'${{ vars.SDK_METADATA_ROLE_ARN }}',
   };
-  if (inputs.length != wantInputs.length ||
+  if (unreadInput ||
+      inputs.length != wantInputs.length ||
       wantInputs.entries.any((e) => inputs[e.key] != e.value)) {
     out.add(
       '$where: the action `with:` must be exactly sdk: flutter, the publish-core version output and the SDK_METADATA_ROLE_ARN variable',
+    );
+  }
+  // Only the job-level `if:`: a step-level condition (`if: false`, quoted or flow style) would skip the action.
+  final code = job
+      .split('\n')
+      .where((l) => !l.trimLeft().startsWith('#'))
+      .join('\n');
+  if (RegExp('\\bif["\']?\\s*:').allMatches(code).length != 1) {
+    out.add(
+      '$where: the SDK metadata job takes no condition but its job-level if',
     );
   }
   // Any syntax: `run:`, `- run:`, `{run: ...}`; every `uses` key (flow style too) must be a full SHA.
@@ -898,6 +916,32 @@ void main() {
         ),
         contains(contains('`with:` must be exactly')),
       );
+      // A quoted extra input after the required ones; a step-level condition, plain or quoted.
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            'role-to-assume: \${{ vars.SDK_METADATA_ROLE_ARN }}\n',
+            'role-to-assume: \${{ vars.SDK_METADATA_ROLE_ARN }}\n          "allow-prerelease": true\n',
+          ),
+        ),
+        contains(contains('`with:` must be exactly')),
+      );
+      for (final cond in ['if: \${{ false }}', "'if': false"]) {
+        expect(
+          v(
+            'release.yml',
+            swap(
+              release,
+              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@0b6a0d55eeaea3c533940af87befe5f26e7017f2 # bugsee/.github#14\n',
+              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@0b6a0d55eeaea3c533940af87befe5f26e7017f2 # bugsee/.github#14\n        $cond\n',
+            ),
+          ),
+          contains(contains('no condition but its job-level if')),
+          reason: cond,
+        );
+      }
       // Flow-style run step, uppercase secrets, second unpinned uses, second step.
       final stepsHead = '    steps:\n      - uses: bugsee/.github';
       expect(

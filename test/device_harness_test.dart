@@ -539,7 +539,7 @@ Contents of (__DATA_CONST,__objc_nlclslist) section
               'bugsee-android': {'7.7.0'},
               'bugsee-android-ndk': {'7.7.0'},
             },
-        gradlePluginVersions: plugin ?? {'4.1.1'},
+        gradlePluginVersions: plugin ?? {'4.1.2'},
         buildUuid: 'id',
       );
     }
@@ -573,7 +573,7 @@ Contents of (__DATA_CONST,__objc_nlclslist) section
           contains(contains('Gradle plugin versions in use {4.0.6}')),
         );
         expect(
-          fakeBuild(plugin: {'4.1.1', '4.0.6'})
+          fakeBuild(plugin: {'4.1.2', '4.0.6'})
               .artefactProblems(p, 'arm64-v8a'),
           isNotEmpty,
         );

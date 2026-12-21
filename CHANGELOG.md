@@ -1,6 +1,36 @@
+## 10.0.0-beta.2
+
+The second beta (a prerelease). Moves to the Bugsee Android SDK 7.7.0, the iOS SDK 7.2.0 and the Bugsee Gradle plugin 4.1.2, and adds the
+`videoIncluded` choice per report. Existing 9.x apps should still stay on 9.x (`doc/migration-from-9x.md`).
+
+### Features
+
+* `videoIncluded` leaves the captured video out of one report: `Bugsee.upload(..., videoIncluded: false)`,
+  `Bugsee.reportException(..., videoIncluded: false)`, `ReportProxy.setVideoIncluded` and `CreatedReport.setVideoIncluded` (new in Android 7.7.0
+  and iOS 7.2.0).
+* `BugseeOptions.detectExitMemoryLimit` (`detect.exit.memory_limit`, Android only: records exits by the Android 17 memory limiter; the SDK default is on).
+
+### Changes
+
+* **Attachment limits follow the SDKs:** a report holds at most 5 attachments of at most 3 MiB each on both platforms (the wrapper allowed
+  1000 per report and 20 MiB per file). A file over the limit is a `ReportAttachmentException`; `addAttachmentBytes` stays capped at 1 MiB.
+* Android 7.7.0 refuses `createReport` and `upload(report)` unless Bugsee is launched.
+* `com.bugsee.option.capture.logs.allsources` (only reachable through `BugseeOptions.custom`) is deprecated by Android 7.7.0 and has no effect there.
+
+### Fixes
+
+* **iOS report handlers:** the iOS SDK 7.2.0 calls live report handlers on a background queue, not the main thread. The wrapper now asks the SDK
+  whether a report is live (`+[Bugsee reportHandlerCompletionAwaited]`, bugsee-cocoa#355) instead of reading the thread, so live reports keep the
+  full handler window instead of the short recovery one.
+
+### Requirements
+
+* Bugsee Android SDK 7.7.0 (`bugsee-android`, `-ndk`), the **Bugsee Gradle plugin 4.1.2** applied by the app (4.1.2 scrubs credentials from the
+  symbol-upload output), iOS SDK 7.2.0 through Swift Package Manager. Flutter 3.50.0 / Dart 3.14, as before.
+
 ## 10.0.0-beta.1
 
-A rewrite for the Bugsee 7.x native SDKs (Android 7.7.0, iOS 7.2.0). **The first beta (a prerelease, published on pub.dev).** Existing 9.x apps
+A rewrite for the Bugsee 7.x native SDKs (Android 7.6.1, iOS 7.1.0). **The first beta (a prerelease, published on pub.dev).** Existing 9.x apps
 should stay on 9.x: there is no compatibility layer (the decision is open), see `doc/migration-from-9x.md`.
 
 ### Known gaps
@@ -20,9 +50,7 @@ should stay on 9.x: there is no compatibility layer (the decision is open), see 
   `event`, `trace`, `log`, `addBreadcrumb`, `notify`, blackout (`startBlackout`, `endBlackout`, `isBlackout`), `showReportDialog`, `upload`.
 * **Reports.** `setReportHandler` / `reportHandler` with `ReportProxy` (before and after callbacks, edits to summary, description,
   severity, labels and attributes), report attachments and annotated screenshots (path-first, no bytes cross the bridge, `addAttachmentBytes`
-  up to 1 MiB; at most 5 per report and 3 MiB each, the SDKs' limits), `Bugsee.createReport({timeToLive})` returning a `CreatedReport`, and the `lifecycleEvents` stream.
-  `videoIncluded` leaves the captured video out of one report: `Bugsee.upload(..., videoIncluded: false)`, `Bugsee.reportException(..., videoIncluded: false)`,
-  `ReportProxy.setVideoIncluded` and `CreatedReport.setVideoIncluded` (Android 7.7.0, iOS 7.2.0).
+  up to 1 MiB), `Bugsee.createReport({timeToLive})` returning a `CreatedReport`, and the `lifecycleEvents` stream.
 * **Privacy.** The `BugseeSecureView` widget, and the Flutter widget tree in reports (boxes and type names only, no text, keys or semantics;
   a secure view is one node) answered synchronously from a native snapshot cache; `Bugsee.captureViewHierarchy()`. A walk of the tree that
   follows a quiet stretch runs in slices of a few milliseconds from timers, so a big screen no longer holds the UI isolate for the whole walk;

@@ -1,6 +1,6 @@
 # Migrating from 9.x to 10.x
 
-10.0.0-beta.1 is a rewrite for the Bugsee 7.x native SDKs and a **clean break** from the 9.x plugin (9.0.5 on the old `release`
+10.0.0-beta.2 is a rewrite for the Bugsee 7.x native SDKs and a **clean break** from the 9.x plugin (9.0.5 on the old `release`
 branch, which wrapped the 6.x SDKs: iOS 6.3.2, Android 6.0.4 per its `version.txt`).
 
 **There is no compatibility layer.** Whether to offer one (a thin `bugsee.dart` shim over the 10.x facade) has been deferred by the
@@ -17,7 +17,7 @@ arguments for `event` and `trace`); this page follows the code.
 |---|---|---|
 | Flutter / Dart | `>=3.0.0` / `^3.0.0` | **Flutter `>=3.50.0` / Dart `^3.14.0`** (the 10.0 major moves to the release with Direct Interop and AGP 9; the SwiftPM-only plugin alone needs 3.41.0) |
 | Native SDKs | Android 6.x, iOS 6.x | Android **7.7.0**, iOS **7.2.0** |
-| Android | `minSdk` 21 | `minSdk` 21; the **Bugsee Gradle plugin 4.1.1 is mandatory** and applied by the app (4.1.0 declares its own task ordering, so no ordering workaround is needed); JDK 17 or 21 |
+| Android | `minSdk` 21 | `minSdk` 21; the **Bugsee Gradle plugin 4.1.2 is mandatory** and applied by the app (4.1.0 declares its own task ordering, so no ordering workaround is needed); JDK 17 or 21 |
 | iOS | CocoaPods podspec (and a SwiftPM package), deployment target 11.0 | **SwiftPM only: no podspec, no CocoaPods**; deployment target **15.0** |
 | Android launch | from Dart | from Dart, or by the SDK itself before Dart when the manifest has `com.bugsee.app-token` (then `Bugsee.launch` answers `alreadyRunning` and its options are not applied) |
 | Wrapper registration | in the SDK options (`wrapper_info`) | natively, before the SDK launches (a content provider on Android, `+load` on iOS), not something your app does |

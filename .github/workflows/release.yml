@@ -12,6 +12,8 @@ name: release
 #                   green on the commit, format / codegen / analyze / test / pub dry-run / archive / pana checks
 #   publish-core    needs gate; `environment: pub.dev` (reviewers); the only job with id-token (core)
 #   publish-feedback  needs gate + publish-core; same environment; waits for the core to be live
+#   update-sdk-metadata  needs publish-core; tag push only; `environment: sdk-metadata`; holds only its
+#                   AWS OIDC token (no pub.dev, no secret); keeps `latest` in the SDK version file current
 # test/native_versions_test.dart ("release workflow") fails if any of that is weakened.
 on:
   push:
@@ -128,6 +130,9 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The released version, for update-sdk-metadata (the gate computed it from the tag).
+    outputs:
+      version: ${{ needs.gate.outputs.version }}
     # The reviewers of this environment approve the release; pub.dev can require it by name.
     environment: pub.dev
     permissions:
@@ -226,3 +231,24 @@ jobs:
       - name: Already live, nothing to do
         if: steps.live.outputs.state == 'live'
         run: echo "::notice::bugsee_flutter_feedback ${{ needs.gate.outputs.version }} is already on pub.dev; not published again"
+
+  # The version file https://download.bugsee.com/sdk/meta/flutter/latest.json. Its own job, so the only
+  # credential the shared action sees is its AWS OIDC token (never the pub.dev one). It follows the core
+  # (the version file is about the core SDK) and runs on a real tag push only, never on a dry run.
+  # Until SDK_METADATA_ROLE_ARN is set on the `sdk-metadata` environment the job fails (the release itself is
+  # already out: set it, then "Re-run failed jobs").
+  update-sdk-metadata:
+    name: update the SDK version file
+    needs: [publish-core]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: sdk-metadata
+    permissions:
+      id-token: write
+    steps:
+      - uses: bugsee/.github/actions/update-sdk-metadata@c06408712ac253ef7db7341f740ffbc0ca1ba4b7 # bugsee/.github#15
+        with:
+          sdk: flutter
+          version: ${{ needs.publish-core.outputs.version }}
+          role-to-assume: ${{ vars.SDK_METADATA_ROLE_ARN }}

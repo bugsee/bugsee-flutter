@@ -30,6 +30,132 @@ Map<String, String> jobsOf(String live) {
   };
 }
 
+/// Why the `update-sdk-metadata` job of release.yml breaks its rule: it needs `publish-core`, runs on a
+/// tag push only, in the `sdk-metadata` environment, holds exactly `id-token: write` (nothing else),
+/// has no `run:` step and no checkout, and calls the shared action pinned by a full commit SHA.
+List<String> metadataJobViolations(String where, String job, bool publishes) {
+  final out = <String>[];
+  if (publishes) out.add('$where: the SDK metadata job must not publish');
+  final needs = RegExp(
+    r'^    needs: \[([^\]]*)\]',
+    multiLine: true,
+  ).firstMatch(job);
+  if (needs == null ||
+      !needs
+          .group(1)!
+          .split(',')
+          .map((e) => e.trim())
+          .contains('publish-core')) {
+    out.add('$where: the SDK metadata job must need publish-core');
+  }
+  final jobIf = RegExp(r'^    if: (.*)$', multiLine: true).firstMatch(job);
+  if (jobIf == null ||
+      jobIf.group(1)!.trim() != "github.event_name == 'push'") {
+    out.add(
+      "$where: the SDK metadata job must run on a tag push only (if: github.event_name == 'push')",
+    );
+  }
+  if (!RegExp(
+    r'^    environment: sdk-metadata\s*$',
+    multiLine: true,
+  ).hasMatch(job)) {
+    out.add(
+      '$where: the SDK metadata job must run in `environment: sdk-metadata`',
+    );
+  }
+  if (!RegExp(
+    r'^    permissions:\n      id-token: write\n(?!      )',
+    multiLine: true,
+  ).hasMatch(job)) {
+    out.add(
+      '$where: the SDK metadata job permissions must be exactly id-token: write',
+    );
+  }
+  // No YAML parser is a dependency of this repo (package:yaml is not in pubspec.lock), so this is
+  // structural text matching: block-style `steps:`, exactly one `- ` step, and that step is the action.
+  final stepsAt = RegExp(r'^    steps:\s*$', multiLine: true).firstMatch(job);
+  if (stepsAt == null) {
+    out.add('$where: the SDK metadata job needs a block-style `steps:` list');
+  } else {
+    final steps = job
+        .substring(stepsAt.end)
+        .split('\n')
+        .where((l) => RegExp(r'^      - ').hasMatch(l))
+        .toList();
+    if (steps.length != 1 ||
+        !RegExp(
+          r'^      - uses: bugsee/\.github/actions/update-sdk-metadata@[0-9a-f]{40}(\s+#.*)?$',
+        ).hasMatch(steps.single)) {
+      out.add(
+        '$where: the SDK metadata job must have exactly one step: the update-sdk-metadata action pinned by a full SHA',
+      );
+    }
+  }
+  // The action's inputs: exactly these three, with these values (no allow-prerelease, no bucket override).
+  final withAt = RegExp(r'^        with:\s*$', multiLine: true).firstMatch(job);
+  final inputs = <String, String>{};
+  var unreadInput = false;
+  if (withAt != null) {
+    for (final l in job.substring(withAt.end).split('\n')) {
+      if (l.trim().isEmpty) continue;
+      // The mapping ends at the first line indented less than its entries.
+      if (l.length - l.trimLeft().length < 10) break;
+      final m = RegExp(r'^          ([A-Za-z0-9_-]+):\s*(.*?)\s*$')
+          .firstMatch(l);
+      if (m == null) {
+        // a quoted key, a nested value, anything this reader cannot check
+        unreadInput = true;
+        continue;
+      }
+      inputs[m.group(1)!] = m.group(2)!;
+    }
+  }
+  const wantInputs = {
+    'sdk': 'flutter',
+    'version': r'${{ needs.publish-core.outputs.version }}',
+    'role-to-assume': r'${{ vars.SDK_METADATA_ROLE_ARN }}',
+  };
+  if (unreadInput ||
+      inputs.length != wantInputs.length ||
+      wantInputs.entries.any((e) => inputs[e.key] != e.value)) {
+    out.add(
+      '$where: the action `with:` must be exactly sdk: flutter, the publish-core version output and the SDK_METADATA_ROLE_ARN variable',
+    );
+  }
+  // Only the job-level `if:`: a step-level condition (`if: false`, quoted or flow style) would skip the action.
+  // Comments are dropped first: whole-line ones, and trailing ones (`#` after whitespace, so the `#14` in
+  // `bugsee/.github#15` is a comment only because a space precedes it).
+  final code = job
+      .split('\n')
+      .where((l) => !l.trimLeft().startsWith('#'))
+      .map((l) => l.replaceFirst(RegExp(r'\s#.*$'), ''))
+      .join('\n');
+  if (RegExp('\\bif["\']?\\s*:').allMatches(code).length != 1) {
+    out.add(
+      '$where: the SDK metadata job takes no condition but its job-level if',
+    );
+  }
+  // Any syntax: `run:`, `- run:`, `{run: ...}`; every `uses` key (flow style too) must be a full SHA.
+  if (RegExp(r'\brun\s*:').hasMatch(job)) {
+    out.add('$where: the SDK metadata job takes no run step');
+  }
+  final usesKeys = RegExp(r'\buses\s*:\s*(\S+)').allMatches(job).toList();
+  if (usesKeys.length != 1 ||
+      usesKeys.any((m) => !RegExp(r'@[0-9a-f]{40}$').hasMatch(m.group(1)!))) {
+    out.add(
+      '$where: every `uses:` of the SDK metadata job must be pinned by a full commit SHA',
+    );
+  }
+  if (RegExp('secrets', caseSensitive: false).hasMatch(job) ||
+      job.contains('actions/checkout') ||
+      job.contains('continue-on-error')) {
+    out.add(
+      '$where: the SDK metadata job takes no secret, checkout or continue-on-error',
+    );
+  }
+  return out;
+}
+
 /// Why [text] (workflow file [name]) breaks the publishing rule, or an empty list.
 ///
 /// Only `release.yml` publishes: a real publish (a `pub publish` that is neither `--dry-run` nor
@@ -63,6 +189,12 @@ List<String> publishViolations(String name, String text) {
       multiLine: true,
     ).hasMatch(job);
     final where = '$name job ${e.key}';
+    if (isRelease && e.key == 'update-sdk-metadata') {
+      // The one job besides the publishing ones that may hold id-token: its own AWS token, no
+      // pub.dev credential. It publishes nothing and follows the core on a tag push only.
+      out.addAll(metadataJobViolations(where, job, real.isNotEmpty));
+      continue;
+    }
     if (real.isNotEmpty && !isRelease) {
       out.add('$where: only release.yml publishes');
     }
@@ -623,7 +755,12 @@ void main() {
       }
       // release.yml really has them (a rule that matched nothing would pass vacuously).
       final jobs = jobsOf(liveOf(read('.github/workflows/release.yml')));
-      expect(jobs.keys, ['gate', 'publish-core', 'publish-feedback']);
+      expect(jobs.keys, [
+        'gate',
+        'publish-core',
+        'publish-feedback',
+        'update-sdk-metadata',
+      ]);
       expect(jobs['publish-core'], contains('flutter pub publish --force'));
       expect(
         jobs['publish-feedback'],
@@ -711,6 +848,177 @@ void main() {
           ),
         ),
         contains(contains('outside a publishing job')),
+      );
+      // The SDK metadata job: broken in each way it is guarded against.
+      final meta = v(
+        'release.yml',
+        swap(release, 'needs: [publish-core]', 'needs: [gate]'),
+      );
+      expect(meta, contains(contains('must need publish-core')));
+      expect(
+        v('release.yml', swap(release, '    environment: sdk-metadata\n', '')),
+        contains(contains('environment: sdk-metadata')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            '    permissions:\n      id-token: write\n    steps:\n      - uses: bugsee',
+            '    permissions:\n      id-token: write\n      contents: read\n    steps:\n      - uses: bugsee',
+          ),
+        ),
+        contains(contains('exactly id-token: write')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            "    needs: [publish-core]\n    if: github.event_name == 'push'\n    runs-on: ubuntu-24.04",
+            "    needs: [publish-core]\n    runs-on: ubuntu-24.04",
+          ),
+        ),
+        contains(contains('tag push only')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            'update-sdk-metadata@c06408712ac253ef7db7341f740ffbc0ca1ba4b7',
+            'update-sdk-metadata@main',
+          ),
+        ),
+        contains(contains('full commit SHA')),
+      );
+      // The action inputs: a wrong sdk, an extra input, a version from another source.
+      expect(
+        v('release.yml', swap(release, 'sdk: flutter', 'sdk: android')),
+        contains(contains('`with:` must be exactly')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            '          sdk: flutter\n',
+            '          sdk: flutter\n          allow-prerelease: true\n',
+          ),
+        ),
+        contains(contains('`with:` must be exactly')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            r'${{ needs.publish-core.outputs.version }}',
+            r'${{ needs.gate.outputs.version }}',
+          ),
+        ),
+        contains(contains('`with:` must be exactly')),
+      );
+      // A quoted extra input after the required ones; a step-level condition, plain or quoted.
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            'role-to-assume: \${{ vars.SDK_METADATA_ROLE_ARN }}\n',
+            'role-to-assume: \${{ vars.SDK_METADATA_ROLE_ARN }}\n          "allow-prerelease": true\n',
+          ),
+        ),
+        contains(contains('`with:` must be exactly')),
+      );
+      // A trailing comment mentioning `if:` is not a condition.
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            '# bugsee/.github#15\n',
+            '# bugsee/.github#15, if: ever needed\n',
+          ),
+        ),
+        isNot(contains(contains('job-level if'))),
+      );
+      for (final cond in ['if: \${{ false }}', "'if': false"]) {
+        expect(
+          v(
+            'release.yml',
+            swap(
+              release,
+              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@c06408712ac253ef7db7341f740ffbc0ca1ba4b7 # bugsee/.github#15\n',
+              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@c06408712ac253ef7db7341f740ffbc0ca1ba4b7 # bugsee/.github#15\n        $cond\n',
+            ),
+          ),
+          contains(contains('no condition but its job-level if')),
+          reason: cond,
+        );
+      }
+      // Flow-style run step, uppercase secrets, second unpinned uses, second step.
+      final stepsHead = '    steps:\n      - uses: bugsee/.github';
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            stepsHead,
+            '    steps:\n      - {run: echo hi}\n      - uses: bugsee/.github',
+          ),
+        ),
+        allOf(
+          contains(contains('no run step')),
+          contains(contains('exactly one step')),
+        ),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            'role-to-assume: \${{ vars.SDK_METADATA_ROLE_ARN }}',
+            'role-to-assume: \${{ vars.SDK_METADATA_ROLE_ARN }}\n          token: \${{ SECRETS.X }}',
+          ),
+        ),
+        contains(contains('no secret')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            stepsHead,
+            '    steps:\n      - uses: actions/cache@v4\n      - uses: bugsee/.github',
+          ),
+        ),
+        allOf(
+          contains(contains('full commit SHA')),
+          contains(contains('exactly one step')),
+        ),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            stepsHead,
+            '    steps:\n      - uses: actions/cache@0123456789012345678901234567890123456789\n      - uses: bugsee/.github',
+          ),
+        ),
+        contains(contains('exactly one step')),
+      );
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            '    steps:\n      - uses: bugsee/.github',
+            '    steps:\n      - run: echo hi\n      - uses: bugsee/.github',
+          ),
+        ),
+        contains(contains('no run step')),
       );
       // A real publish that a manual run would reach.
       expect(

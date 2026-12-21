@@ -140,7 +140,7 @@ never tags or publishes. The one-time setup (step 0) is by hand on pub.dev and G
    ```
 7. **Tag and let the workflow publish.** On `main`, with `ci-ok` green on the release commit, push the tag `v<version>` (the form the 9.x tags use;
    `git tag -s v<version> && git push origin v<version>`). `release.yml` runs the gate, waits for the `pub.dev` environment approval, publishes the
-   core, waits until it is live, then publishes the feedback package; once the core is published, the `update-sdk-metadata` job raises `latest` in `https://download.bugsee.com/sdk/meta/flutter/latest.json` (its own job, holding only an AWS OIDC token). Manual fallback if the workflow cannot be used: the core first (`flutter pub
+   core, waits until it is live, then publishes the feedback package; once the core is published, the `update-sdk-metadata` job raises `latest` in `https://download.bugsee.com/sdk/meta/flutter/latest.json` (a pre-release tag leaves `latest` alone on purpose: the job succeeds without a change) (its own job, holding only an AWS OIDC token). Manual fallback if the workflow cannot be used: the core first (`flutter pub
    publish` from the repository root), wait until it is live on pub.dev, then `scripts/publish_feedback.sh --publish`.
 8. **Release notes.** Write the GitHub release for the tag from the CHANGELOG.
 9. **After:** check the pub.dev pages (README rendering, scores, the Platforms and SDK tabs), install from pub.dev into a clean app on both platforms,

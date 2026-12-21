@@ -123,9 +123,12 @@ List<String> metadataJobViolations(String where, String job, bool publishes) {
     );
   }
   // Only the job-level `if:`: a step-level condition (`if: false`, quoted or flow style) would skip the action.
+  // Comments are dropped first: whole-line ones, and trailing ones (`#` after whitespace, so the `#14` in
+  // `bugsee/.github#14` is a comment only because a space precedes it).
   final code = job
       .split('\n')
       .where((l) => !l.trimLeft().startsWith('#'))
+      .map((l) => l.replaceFirst(RegExp(r'\s#.*$'), ''))
       .join('\n');
   if (RegExp('\\bif["\']?\\s*:').allMatches(code).length != 1) {
     out.add(
@@ -927,6 +930,18 @@ void main() {
           ),
         ),
         contains(contains('`with:` must be exactly')),
+      );
+      // A trailing comment mentioning `if:` is not a condition.
+      expect(
+        v(
+          'release.yml',
+          swap(
+            release,
+            '# bugsee/.github#14\n',
+            '# bugsee/.github#14, if: ever needed\n',
+          ),
+        ),
+        isNot(contains(contains('job-level if'))),
       );
       for (final cond in ['if: \${{ false }}', "'if': false"]) {
         expect(

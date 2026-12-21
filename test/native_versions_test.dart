@@ -865,7 +865,7 @@ void main() {
           'release.yml',
           swap(
             release,
-            'update-sdk-metadata@20b088fb7771a07dea93f15a3be4657eea3c0d56',
+            'update-sdk-metadata@0b6a0d55eeaea3c533940af87befe5f26e7017f2',
             'update-sdk-metadata@main',
           ),
         ),

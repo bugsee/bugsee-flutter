@@ -124,7 +124,7 @@ List<String> metadataJobViolations(String where, String job, bool publishes) {
   }
   // Only the job-level `if:`: a step-level condition (`if: false`, quoted or flow style) would skip the action.
   // Comments are dropped first: whole-line ones, and trailing ones (`#` after whitespace, so the `#14` in
-  // `bugsee/.github#14` is a comment only because a space precedes it).
+  // `bugsee/.github#15` is a comment only because a space precedes it).
   final code = job
       .split('\n')
       .where((l) => !l.trimLeft().startsWith('#'))
@@ -886,7 +886,7 @@ void main() {
           'release.yml',
           swap(
             release,
-            'update-sdk-metadata@71c0c24040c1328185cee93453d6fa1f9a60f61e',
+            'update-sdk-metadata@c06408712ac253ef7db7341f740ffbc0ca1ba4b7',
             'update-sdk-metadata@main',
           ),
         ),
@@ -937,8 +937,8 @@ void main() {
           'release.yml',
           swap(
             release,
-            '# bugsee/.github#14\n',
-            '# bugsee/.github#14, if: ever needed\n',
+            '# bugsee/.github#15\n',
+            '# bugsee/.github#15, if: ever needed\n',
           ),
         ),
         isNot(contains(contains('job-level if'))),
@@ -949,8 +949,8 @@ void main() {
             'release.yml',
             swap(
               release,
-              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@71c0c24040c1328185cee93453d6fa1f9a60f61e # bugsee/.github#14\n',
-              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@71c0c24040c1328185cee93453d6fa1f9a60f61e # bugsee/.github#14\n        $cond\n',
+              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@c06408712ac253ef7db7341f740ffbc0ca1ba4b7 # bugsee/.github#15\n',
+              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@c06408712ac253ef7db7341f740ffbc0ca1ba4b7 # bugsee/.github#15\n        $cond\n',
             ),
           ),
           contains(contains('no condition but its job-level if')),

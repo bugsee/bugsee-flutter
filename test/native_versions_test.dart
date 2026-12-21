@@ -883,7 +883,7 @@ void main() {
           'release.yml',
           swap(
             release,
-            'update-sdk-metadata@0b6a0d55eeaea3c533940af87befe5f26e7017f2',
+            'update-sdk-metadata@71c0c24040c1328185cee93453d6fa1f9a60f61e',
             'update-sdk-metadata@main',
           ),
         ),
@@ -934,8 +934,8 @@ void main() {
             'release.yml',
             swap(
               release,
-              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@0b6a0d55eeaea3c533940af87befe5f26e7017f2 # bugsee/.github#14\n',
-              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@0b6a0d55eeaea3c533940af87befe5f26e7017f2 # bugsee/.github#14\n        $cond\n',
+              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@71c0c24040c1328185cee93453d6fa1f9a60f61e # bugsee/.github#14\n',
+              '    steps:\n      - uses: bugsee/.github/actions/update-sdk-metadata@71c0c24040c1328185cee93453d6fa1f9a60f61e # bugsee/.github#14\n        $cond\n',
             ),
           ),
           contains(contains('no condition but its job-level if')),

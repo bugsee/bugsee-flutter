@@ -232,7 +232,7 @@ jobs:
         if: steps.live.outputs.state == 'live'
         run: echo "::notice::bugsee_flutter_feedback ${{ needs.gate.outputs.version }} is already on pub.dev; not published again"
 
-  # The version file https://download.bugsee.com/sdk/meta/flutter/versions.json. Its own job, so the only
+  # The version file https://download.bugsee.com/sdk/meta/flutter/latest.json. Its own job, so the only
   # credential the shared action sees is its AWS OIDC token (never the pub.dev one). It follows the core
   # (the version file is about the core SDK) and runs on a real tag push only, never on a dry run.
   # Until SDK_METADATA_ROLE_ARN is set on the `sdk-metadata` environment the job fails (the release itself is
@@ -247,7 +247,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: bugsee/.github/actions/update-sdk-metadata@0b6a0d55eeaea3c533940af87befe5f26e7017f2 # bugsee/.github#14
+      - uses: bugsee/.github/actions/update-sdk-metadata@71c0c24040c1328185cee93453d6fa1f9a60f61e # bugsee/.github#14
         with:
           sdk: flutter
           version: ${{ needs.publish-core.outputs.version }}

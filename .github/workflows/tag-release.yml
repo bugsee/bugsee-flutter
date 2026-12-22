@@ -6,9 +6,12 @@
 #          CHANGELOG tops agree (scripts/check_release.sh), ci-ok passed on the commit, the tag
 #          does not exist yet. Holds no secret.
 #   tag    needs check; `environment: release-tag` (required reviewers: nobody tags without an
-#          approval). Mints a short-lived GitHub App installation token for this repository with
-#          contents: write only, and creates an annotated tag on the commit `check` checked,
-#          through the REST API. No checkout and no repository code runs next to the token.
+#          approval, which may come hours later). First re-checks, with the read-only GITHUB_TOKEN,
+#          that main is still the commit `check` checked (so the approved commit is the head, and a
+#          fix or revert that landed meanwhile is never skipped); then mints a short-lived GitHub App
+#          installation token for this repository with contents: write only, and creates an
+#          annotated tag on that commit through the REST API. No checkout and no repository code
+#          runs next to the token. No step takes a condition.
 #
 # Why an App token: a tag pushed with the workflow's own GITHUB_TOKEN starts no other workflow
 # (GitHub suppresses that to prevent loops), so release.yml would never run. Why not call
@@ -19,7 +22,9 @@
 # Setup (GitHub settings, not repo files; `.github/CI.md`, "Releases"): a GitHub App with Contents
 # read and write on this repository, installed on it; environment `release-tag` with required
 # reviewers, deployment branches limited to `main`, variable RELEASE_TAG_APP_CLIENT_ID and secret
-# RELEASE_TAG_APP_PRIVATE_KEY; the App in the bypass list of the "Release tags (v*)" ruleset.
+# RELEASE_TAG_APP_PRIVATE_KEY; the App in the bypass list of the ruleset that restricts creating v*
+# tags, and NOT of the one that forbids moving or deleting them (two rulesets: a bypass covers every
+# rule of its ruleset).
 # Guarded by test/native_versions_test.dart (`tagReleaseViolations`).
 name: tag-release
 
@@ -97,7 +102,7 @@ jobs:
             echo "::error::$TAG exists already: bump the version (pubspecs, CHANGELOGs) for a new release"
             exit 1
           fi
-          echo "will tag $GITHUB_SHA as $TAG after the release-tag approval" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "will tag $GITHUB_SHA as $TAG after the release-tag approval (approve only while it is the head of main)" | tee -a "$GITHUB_STEP_SUMMARY"
 
   tag:
     name: create the tag
@@ -108,6 +113,16 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: main is still the checked commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$head" != "$SHA" ]; then
+            echo "::error::main moved to $head while this run waited for approval ($SHA was checked): run tag-release again"
+            exit 1
+          fi
       - name: Mint the tagging token
         id: app
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0

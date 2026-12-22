@@ -819,7 +819,9 @@ void main() {
     test('builds iOS (script, macOS, pushes only) and Android', () {
       final jobs = jobsOf(live);
       final ios = jobs['ios']!;
-      expect(ios, contains('runs-on: macos-latest'));
+      // Intel: the arm64 pool (macos-latest) had "capacity constraints" in 2026-12.
+      expect(ios, contains('runs-on: macos-26-intel'));
+      expect(live, contains('\n  workflow_dispatch:\n'));
       // Skipped on a PR only; the same script runs on a Mac before the PR is opened.
       expect(ios, contains("    if: github.event_name != 'pull_request'\n"));
       expect(

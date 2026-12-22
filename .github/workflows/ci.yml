@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # By hand on any branch: every job, the `ios` job included (it is skipped on a PR).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -112,12 +114,14 @@ jobs:
 
   ios:
     name: ios build + XCTest (${{ matrix.channel }})
-    # Pushes to main only: hosted macOS runners are scarce (a PR's legs went unacquired for
-    # hours). A PR is checked with the same script on a Mac before it is opened
+    # Pushes to main (and by hand) only: hosted macOS runners are scarce (a PR's legs went
+    # unacquired for hours). A PR is checked with the same script on a Mac before it is opened
     # (.github/CI.md, "iOS"); ci-ok accepts this job skipped on a PR, and only there.
     if: github.event_name != 'pull_request'
-    # macOS: SwiftPM only exists there, and the plugin is SwiftPM-only.
-    runs-on: macos-latest
+    # macOS: SwiftPM only exists there, and the plugin is SwiftPM-only. Intel (x64): in 2026-12
+    # GitHub reported "capacity constraints" for macOS arm64 (macos-latest); macos-26-intel is
+    # the same macOS 26 image with the same default Xcode (26.6) as the arm64 runs before.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     strategy:
       fail-fast: false

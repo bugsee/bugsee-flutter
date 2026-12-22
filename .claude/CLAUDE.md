@@ -21,7 +21,8 @@ long form of everything below), `doc/api-surface.md`, `doc/verification.md` (dev
 
 - `native-versions.json` is the single source for every native pin. Each place that must repeat a value is compared to it by
   `test/native_versions_test.dart`. Do not hardcode a version elsewhere; update the guard when CI content changes.
-- iOS is SwiftPM-only. There is deliberately no podspec (Bugsee publishes no pod). CI runs on macOS so SwiftPM can be enabled. Do not add a podspec.
+- iOS is SwiftPM-only. There is deliberately no podspec (Bugsee publishes no pod). CI's `ios` job runs on macOS so SwiftPM can be enabled. Do not add a podspec.
+- **Before opening a PR, run `scripts/check_ios.sh` on this Mac** (floor Flutter): CI skips the `ios` job on PRs (hosted macOS runners are scarce) and runs it on pushes to `main` only. Open the PR only when it passes; if it fails, fix it first. Say in the PR that it ran (its last line). `ci-ok` accepts `ios` skipped on a PR only (`.github/CI.md`, "iOS").
 - Flutter floor is 3.50.0 / Dart 3.14 (moved from 3.41.0 for the 10.0 major: Direct Interop, AGP 9, `material_ui`; PLAN.md D5). The SwiftPM-only plugin needs 3.41.0 at least.
 - Android builds need JDK 17 or 21. JDK 25 is not in the supported set (the example built with it, unsupported). The app applies Bugsee Gradle plugin 4.1.2 (mandatory).
 - The Android initialization provider must never be named `Bugsee*InitProvider` (the Gradle plugin deletes it).
@@ -163,6 +164,7 @@ dart scripts/generate_pigeon.dart --check            # bridge outputs current (a
 dart scripts/generate_options.dart --check           # option registry + BugseeOptions current (offline)
 dart scripts/sync_option_manifests.dart --check      # network: the vendored manifests are the SDKs' published ones
 (cd example && flutter build apk --debug)            # JDK 17 or 21
+scripts/check_ios.sh                                 # iOS build + both XCTest suites (macOS); BEFORE every PR
 (cd example && flutter build ios --debug --no-codesign)
 (cd example/android && ./gradlew :bugsee_flutter:testDebugUnitTest :bugsee_flutter_feedback:testDebugUnitTest)
 (cd ios/wrapper_tests && xcodebuild test -collect-test-diagnostics never -scheme bugsee_flutter_wrapper_tests -destination 'platform=iOS Simulator,name=<iPhone>')

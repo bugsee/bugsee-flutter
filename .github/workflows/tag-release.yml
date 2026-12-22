@@ -1,0 +1,145 @@
+# Creates the release tag `v<version>` on the head of main, so that `release.yml` runs on that tag
+# push. It replaces the maintainer's `git tag -a v<version> && git push origin v<version>` (PLAN.md,
+# release checklist step 7); a tag pushed by hand still works the same.
+#
+#   check  read-only: run from main, main has not moved, the version of both pubspecs and both
+#          CHANGELOG tops agree (scripts/check_release.sh), ci-ok passed on the commit, the tag
+#          does not exist yet. Holds no secret.
+#   tag    needs check; `environment: release-tag` (required reviewers: nobody tags without an
+#          approval, which may come hours later). First re-checks, with the read-only GITHUB_TOKEN,
+#          that main is still the commit `check` checked (so the approved commit is the head, and a
+#          fix or revert that landed meanwhile is never skipped); then mints a short-lived GitHub App
+#          installation token for this repository with contents: write only, and creates an
+#          annotated tag on that commit through the REST API. No checkout and no repository code
+#          runs next to the token. No step takes a condition.
+#
+# Why an App token: a tag pushed with the workflow's own GITHUB_TOKEN starts no other workflow
+# (GitHub suppresses that to prevent loops), so release.yml would never run. Why not call
+# release.yml from here: pub.dev accepts automated publishing only from a run triggered by a tag
+# push, never from a workflow_dispatch run. The App's tag push is a real push event, so release.yml
+# runs unchanged: its own gate, then the `pub.dev` approval.
+#
+# Setup (GitHub settings, not repo files; `.github/CI.md`, "Releases"): a GitHub App with Contents
+# read and write on this repository, installed on it; environment `release-tag` with required
+# reviewers, deployment branches limited to `main`, variable RELEASE_TAG_APP_CLIENT_ID and secret
+# RELEASE_TAG_APP_PRIVATE_KEY; the App in the bypass list of the ruleset that restricts creating v*
+# tags, and NOT of the one that forbids moving or deleting them (two rulesets: a bypass covers every
+# rule of its ruleset).
+# Guarded by test/native_versions_test.dart (`tagReleaseViolations`).
+name: tag-release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time; a second dispatch waits instead of racing for the same tag.
+concurrency:
+  group: tag-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: tag checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # checks: read, only to ask whether ci-ok passed on this commit.
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      sha: ${{ steps.head.outputs.sha }}
+    steps:
+      - name: Run from main only
+        if: github.ref != 'refs/heads/main'
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          echo "::error::a release is tagged from main only (this run is on $REF): pick main in 'Use workflow from'"
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: main has not moved since the dispatch
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::main moved to $head after this run started ($GITHUB_SHA): run it again"
+            exit 1
+          fi
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - name: Both packages and both CHANGELOGs name the version
+        id: version
+        run: |
+          tag="v$(sed -n -E 's/^version:[[:space:]]*([^[:space:]#]+).*$/\1/p' pubspec.yaml | head -n 1)"
+          version="$(scripts/check_release.sh "$tag")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: ci-ok passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ok="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.name == "ci-ok")] | length > 0 and all(.conclusion == "success")')"
+          if [ "$ok" != true ]; then
+            echo "::error::no successful ci-ok check run on $GITHUB_SHA: wait for ci to finish on main, or fix it"
+            exit 1
+          fi
+      - name: The tag does not exist yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          n="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" \
+            --jq "[.[] | select(.ref == \"refs/tags/$TAG\")] | length")"
+          if [ "$n" != 0 ]; then
+            echo "::error::$TAG exists already: bump the version (pubspecs, CHANGELOGs) for a new release"
+            exit 1
+          fi
+          echo "will tag $GITHUB_SHA as $TAG after the release-tag approval (approve only while it is the head of main)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  tag:
+    name: create the tag
+    needs: [check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-tag
+    permissions:
+      contents: read
+    steps:
+      - name: main is still the checked commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$head" != "$SHA" ]; then
+            echo "::error::main moved to $head while this run waited for approval ($SHA was checked): run tag-release again"
+            exit 1
+          fi
+      - name: Mint the tagging token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_TAG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_TAG_APP_PRIVATE_KEY }}
+          repositories: bugsee-flutter
+          permission-contents: write
+      - name: Create the annotated tag
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          # The tag object first, then the ref that publishes it (an existing ref is a 422: nothing is moved).
+          object="$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f tag="$TAG" -f message="$VERSION" -f object="$SHA" -f type=commit --jq .sha)"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$object" > /dev/null
+          echo "tagged $SHA as $TAG; release.yml runs on this tag push" | tee -a "$GITHUB_STEP_SUMMARY"

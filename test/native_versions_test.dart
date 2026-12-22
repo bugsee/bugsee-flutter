@@ -266,6 +266,193 @@ List<String> publishViolations(String name, String text) {
   return out;
 }
 
+/// The two lines of tag-release.yml that the least-privilege rule allows there and nowhere else: the
+/// App key (the repository's one secret) and the App token's one write permission. Where they may
+/// sit is [tagReleaseViolations]'s rule.
+const tagReleaseKeyLine =
+    r'          private-key: ${{ secrets.RELEASE_TAG_APP_PRIVATE_KEY }}';
+const tagReleaseWriteLine = '          permission-contents: write';
+
+/// Why tag-release.yml breaks its rule, or an empty list.
+///
+/// It is started by hand only (`workflow_dispatch`, nothing else) and has two jobs. `check` holds no
+/// secret and no environment and checks the release: each decision is read as written, the predicate
+/// AND the `exit 1` that acts on it (from main, main unmoved, `scripts/check_release.sh`, a successful
+/// ci-ok, the tag absent). `tag` needs `check`, runs in `environment: release-tag` (required
+/// reviewers), checks nothing out, and has exactly three steps: a re-check that main is still the
+/// checked commit (after the approval, with the read-only token); the App token action pinned by a
+/// full SHA with exactly the App's client id, its key, this repository and `contents: write`; then
+/// one `run:` that creates a ref under `refs/tags/` and nothing else (no `git push`, no other method,
+/// no other ref). The only condition in the file is `check`'s refusal of a run outside main (a
+/// step-level `if:` elsewhere could skip a check, the token or the tag).
+List<String> tagReleaseViolations(String text) {
+  const where = 'tag-release.yml';
+  final out = <String>[];
+  final live = liveOf(text);
+  final on = RegExp(
+    r'^on:\n((?:  .*\n|\s*\n)*)',
+    multiLine: true,
+  ).firstMatch('$live\n');
+  if (on == null || on.group(1)!.trim() != 'workflow_dispatch:') {
+    out.add(
+      '$where: started by hand only (on: workflow_dispatch, no inputs, no other event)',
+    );
+  }
+  if (!live.contains('\njobs:')) return [...out, '$where: no jobs'];
+  final jobs = jobsOf(live);
+  if (jobs.keys.join(',') != 'check,tag') {
+    out.add('$where: exactly the jobs check and tag');
+    return out;
+  }
+  final check = jobs['check']!;
+  final tag = jobs['tag']!;
+  if (RegExp('secrets', caseSensitive: false).hasMatch(check) ||
+      check.contains('environment:')) {
+    out.add('$where job check: no secret and no environment');
+  }
+  // A decision is its test AND the failure it causes: `if <test>; then`, one echo, `exit 1`, `fi`.
+  bool refuses(String job, String test) => RegExp(
+    '${RegExp.escape('if [ $test ]; then')}\n +echo [^\n]*\n +exit 1\n +fi(?:\n|\$)',
+  ).hasMatch(job);
+  final checkNeeds = <String, bool>{
+    // Refused outside main: the one condition, on a step that fails.
+    "a run outside main is refused": RegExp(
+      r"^      - name: [^\n]*\n        if: github\.ref != 'refs/heads/main'\n(?:        [^\n]*\n)*?          exit 1\n",
+      multiLine: true,
+    ).hasMatch(check),
+    'main has not moved':
+        check.contains(
+          r'head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"',
+        ) &&
+        refuses(check, r'"$head" != "$GITHUB_SHA"'),
+    'the version is checked': check.contains(
+      r'version="$(scripts/check_release.sh "$tag")"',
+    ),
+    'ci-ok passed':
+        check.contains(
+          r'''--jq '[.check_runs[] | select(.name == "ci-ok")] | length > 0 and all(.conclusion == "success")')"''',
+        ) &&
+        refuses(check, r'"$ok" != true'),
+    'the tag is absent':
+        check.contains(
+          r'''--jq "[.[] | select(.ref == \"refs/tags/$TAG\")] | length")"''',
+        ) &&
+        refuses(check, r'"$n" != 0'),
+  };
+  for (final e in checkNeeds.entries) {
+    if (!e.value) {
+      out.add('$where job check: ${e.key} (as written: test and exit 1)');
+    }
+  }
+  // Conditions: exactly one in the file, the refusal above. Keys in any syntax (`if:`, quoted, flow).
+  final conds = RegExp('\\bif["\']?\\s*:').allMatches(
+    live
+        .split('\n')
+        .map((l) => l.replaceFirst(RegExp(r'\s#.*$'), ''))
+        .join('\n'),
+  );
+  if (conds.length != 1) {
+    out.add(
+      "$where: no condition but check's refusal of a run outside main (a step-level if could skip a check, the token or the tag)",
+    );
+  }
+  if (!RegExp(r'^    needs: \[check\]\s*$', multiLine: true).hasMatch(tag)) {
+    out.add('$where job tag: must need check');
+  }
+  if (!RegExp(
+    r'^    environment: release-tag\s*$',
+    multiLine: true,
+  ).hasMatch(tag)) {
+    out.add('$where job tag: must run in `environment: release-tag`');
+  }
+  if (live.contains('continue-on-error')) {
+    out.add('$where: continue-on-error would let a failed check pass');
+  }
+  if (tag.contains('actions/checkout')) {
+    out.add('$where job tag: no checkout next to the token');
+  }
+  // The steps of `tag`, each from its `- ` line to the next.
+  final stepsAt = RegExp(r'^    steps:\s*$', multiLine: true).firstMatch(tag);
+  final steps = stepsAt == null
+      ? <String>[]
+      : tag
+            .substring(stepsAt.end)
+            .split(RegExp(r'\n(?=      - )'))
+            .where((st) => st.startsWith('      - '))
+            .toList();
+  final usesKeys = RegExp(r'\buses\s*:\s*(\S+)').allMatches(tag).toList();
+  if (steps.length != 3 ||
+      usesKeys.length != 1 ||
+      !steps[1].contains('uses: ') ||
+      !RegExp(r'^actions/create-github-app-token@[0-9a-f]{40}$')
+          .hasMatch(usesKeys.single.group(1)!)) {
+    out.add(
+      '$where job tag: exactly three steps, the second the App token action pinned by a full SHA',
+    );
+  }
+  // After the approval and before the token: main is still the checked commit, read with the
+  // workflow's read-only token.
+  final recheck = steps.isEmpty ? '' : steps.first;
+  if (!recheck.contains(r'GH_TOKEN: ${{ github.token }}') ||
+      !recheck.contains(r'SHA: ${{ needs.check.outputs.sha }}') ||
+      !recheck.contains(
+        r'head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"',
+      ) ||
+      !refuses(recheck, r'"$head" != "$SHA"')) {
+    out.add(
+      '$where job tag: the first step re-checks, with the read-only token, that main is still the checked commit',
+    );
+  }
+  final withAt = RegExp(r'^        with:\s*$', multiLine: true).firstMatch(tag);
+  final inputs = <String, String>{};
+  var unread = false;
+  if (withAt != null) {
+    for (final l in tag.substring(withAt.end).split('\n')) {
+      if (l.trim().isEmpty) continue;
+      if (l.length - l.trimLeft().length < 10) break;
+      final m = RegExp(r'^          ([A-Za-z0-9_-]+):\s*(.*?)\s*$')
+          .firstMatch(l);
+      if (m == null) {
+        unread = true;
+        continue;
+      }
+      inputs[m.group(1)!] = m.group(2)!;
+    }
+  }
+  const want = {
+    'client-id': r'${{ vars.RELEASE_TAG_APP_CLIENT_ID }}',
+    'private-key': r'${{ secrets.RELEASE_TAG_APP_PRIVATE_KEY }}',
+    'repositories': 'bugsee-flutter',
+    'permission-contents': 'write',
+  };
+  if (unread ||
+      inputs.length != want.length ||
+      want.entries.any((e) => inputs[e.key] != e.value)) {
+    out.add(
+      '$where job tag: the token action `with:` must be exactly the client id, the key, this repository and permission-contents: write',
+    );
+  }
+  // The key appears once in the whole file, in that input; no other secret anywhere.
+  if (RegExp('secrets', caseSensitive: false).allMatches(live).length != 1 ||
+      !live.contains(tagReleaseKeyLine)) {
+    out.add(
+      '$where: the App key is the only secret, used once, by the token action',
+    );
+  }
+  final run = steps.length == 3 ? steps.last : '';
+  if (!run.contains(r'GH_TOKEN: ${{ steps.app.outputs.token }}') ||
+      !run.contains('-f ref="refs/tags/\$TAG"') ||
+      RegExp(r'-f ref=').allMatches(run).length != 1 ||
+      RegExp(r'git push|--method|-X\s|\bPATCH\b|\bDELETE\b|/git/refs/')
+          .hasMatch(run) ||
+      RegExp(r'\bgh api\b').allMatches(run).length != 2) {
+    out.add(
+      '$where job tag: the run step creates the tag object and one ref under refs/tags/, nothing else',
+    );
+  }
+  return out;
+}
+
 void main() {
   final pins = jsonDecode(read('native-versions.json')) as Map<String, dynamic>;
   final flutterPin = pins['flutter'] as Map<String, dynamic>;
@@ -693,10 +880,17 @@ void main() {
 
     test('every workflow is least-privilege', () {
       for (final f in ours) {
-        final live = liveOf(read(f.path));
+        // tag-release.yml: its App key and the App token's contents: write are exempt here, exactly
+        // those two lines (where they may sit is `tagReleaseViolations`'s rule, below).
+        final raw = liveOf(read(f.path));
+        final live = f.path.endsWith('/tag-release.yml')
+            ? raw
+                  .replaceFirst('$tagReleaseKeyLine\n', '')
+                  .replaceFirst('$tagReleaseWriteLine\n', '')
+            : raw;
         // The one write permission there is: the OIDC token of a publishing job in release.yml
         // (where it may sit is checked by `only the release workflow publishes` below).
-        final noToken = f.path.endsWith('release.yml')
+        final noToken = f.path.endsWith('/release.yml')
             ? live.replaceAll(
                 RegExp(r'^      id-token: write\n', multiLine: true),
                 '',
@@ -1090,6 +1284,258 @@ void main() {
         contains(contains('dart-lang/setup-dart')),
       );
       expect(v('release.yml', release), isEmpty);
+    });
+
+    test('tag-release.yml: by hand, checked, approved, an App token that only creates the tag', () {
+      final text = read('.github/workflows/tag-release.yml');
+      expect(tagReleaseViolations(text), isEmpty);
+      // It publishes nothing and holds no OIDC token (the publishing rule covers it too).
+      expect(publishViolations('tag-release.yml', text), isEmpty);
+      // The exempt lines are really there (an exemption that matched nothing would hide nothing).
+      final live = liveOf(text);
+      expect(live, contains('$tagReleaseKeyLine\n'));
+      expect(live, contains('$tagReleaseWriteLine\n'));
+      // release.yml is what the tag starts: it must still run on a version tag push.
+      expect(
+        liveOf(read('.github/workflows/release.yml')),
+        contains("tags: ['v[0-9]*.[0-9]*.[0-9]*']"),
+      );
+    });
+
+    test('the tag-release rule fails when it is broken (mutations)', () {
+      final text = read('.github/workflows/tag-release.yml');
+      List<String> v(String t) => tagReleaseViolations(t);
+      String swap(String from, String to) {
+        expect(text, contains(from), reason: 'the mutation must apply: $from');
+        return text.replaceFirst(from, to);
+      }
+
+      // Another trigger, or inputs (a version from outside the pubspecs).
+      expect(
+        v(
+          swap(
+            'on:\n  workflow_dispatch:\n',
+            'on:\n  workflow_dispatch:\n  push:\n    branches: [main]\n',
+          ),
+        ),
+        contains(contains('started by hand only')),
+      );
+      expect(
+        v(
+          swap(
+            'on:\n  workflow_dispatch:\n',
+            'on:\n  workflow_dispatch:\n    inputs:\n      version:\n        type: string\n',
+          ),
+        ),
+        contains(contains('started by hand only')),
+      );
+      // Each check of `check`: dropped, inverted, or no longer failing.
+      expect(
+        v(swap("        if: github.ref != 'refs/heads/main'\n", '')),
+        contains(contains('a run outside main is refused')),
+      );
+      expect(
+        v(
+          swap(
+            "        if: github.ref != 'refs/heads/main'\n",
+            "        if: github.ref == 'refs/heads/main'\n",
+          ),
+        ),
+        contains(contains('a run outside main is refused')),
+      );
+      expect(
+        v(
+          swap(
+            'all(.conclusion == "success")',
+            'all(.conclusion == "failure")',
+          ),
+        ),
+        contains(contains('ci-ok passed')),
+      );
+      expect(
+        v(swap(r'if [ "$ok" != true ]; then', r'if [ "$ok" = true ]; then')),
+        contains(contains('ci-ok passed')),
+      );
+      expect(
+        v(swap('select(.name == "ci-ok")', 'select(.name == "format")')),
+        contains(contains('ci-ok passed')),
+      );
+      expect(
+        v(swap(r'if [ "$n" != 0 ]; then', r'if [ "$n" = 0 ]; then')),
+        contains(contains('the tag is absent')),
+      );
+      expect(
+        v(
+          swap(
+            r'if [ "$head" != "$GITHUB_SHA" ]; then',
+            r'if [ "$head" = "$GITHUB_SHA" ]; then',
+          ),
+        ),
+        contains(contains('main has not moved')),
+      );
+      expect(
+        v(
+          swap(
+            r'version="$(scripts/check_release.sh "$tag")"',
+            r'version="${tag#v}"',
+          ),
+        ),
+        contains(contains('the version is checked')),
+      );
+      // A check that warns instead of failing.
+      final ciOkFail = RegExp(
+        r'(if \[ "\$ok" != true \]; then\n +echo [^\n]*\n) +exit 1\n',
+      );
+      expect(ciOkFail.hasMatch(text), isTrue);
+      expect(
+        v(text.replaceFirstMapped(ciOkFail, (m) => m.group(1)!)),
+        contains(contains('ci-ok passed')),
+      );
+      // A step-level condition that skips a check, the re-check, the token or the tag.
+      for (final step in [
+        '      - name: ci-ok passed on this commit\n',
+        '      - name: main is still the checked commit\n',
+        '      - name: Mint the tagging token\n',
+        '      - name: Create the annotated tag\n',
+      ]) {
+        for (final cond in [
+          '        if: false\n',
+          "        'if': \${{ false }}\n",
+        ]) {
+          expect(
+            v(swap(step, '$step$cond')),
+            contains(contains("no condition but check's refusal")),
+            reason: '$step$cond',
+          );
+        }
+      }
+      // The tag job without the check, without the approval, or forced past a failed check.
+      expect(
+        v(swap('    needs: [check]\n', '')),
+        contains(contains('must need check')),
+      );
+      expect(
+        v(swap('    environment: release-tag\n', '')),
+        contains(contains('environment: release-tag')),
+      );
+      expect(
+        v(
+          swap(
+            '    needs: [check]\n',
+            '    needs: [check]\n    if: always()\n',
+          ),
+        ),
+        contains(contains("no condition but check's refusal")),
+      );
+      expect(
+        v(
+          swap(
+            '    timeout-minutes: 10\n    environment: release-tag\n',
+            '    timeout-minutes: 10\n    continue-on-error: true\n    environment: release-tag\n',
+          ),
+        ),
+        contains(contains('continue-on-error')),
+      );
+      // The re-check after the approval: dropped, inverted, or done with the App token.
+      final recheck = RegExp(
+        r'      - name: main is still the checked commit\n(?:        [^\n]*\n|          [^\n]*\n)*?          fi\n',
+      );
+      expect(recheck.hasMatch(text), isTrue);
+      expect(
+        v(text.replaceFirst(recheck, '')),
+        allOf(
+          contains(contains('re-checks')),
+          contains(contains('exactly three steps')),
+        ),
+      );
+      expect(
+        v(
+          swap(
+            r'if [ "$head" != "$SHA" ]; then',
+            r'if [ "$head" = "$SHA" ]; then',
+          ),
+        ),
+        contains(contains('re-checks')),
+      );
+      // Repository code next to the token.
+      expect(
+        v(
+          swap(
+            '      - name: Mint the tagging token\n',
+            '      - uses: actions/checkout@v7\n      - name: Mint the tagging token\n',
+          ),
+        ),
+        allOf(
+          contains(contains('no checkout')),
+          contains(contains('exactly three steps')),
+        ),
+      );
+      // The token action unpinned, or a wider token.
+      expect(
+        v(
+          swap(
+            'create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e',
+            'create-github-app-token@v3',
+          ),
+        ),
+        contains(contains('pinned by a full SHA')),
+      );
+      expect(
+        v(
+          swap(
+            '          permission-contents: write\n',
+            '          permission-contents: write\n          permission-workflows: write\n',
+          ),
+        ),
+        contains(contains('`with:` must be exactly')),
+      );
+      expect(
+        v(swap('          repositories: bugsee-flutter\n', '')),
+        contains(contains('`with:` must be exactly')),
+      );
+      // The key used a second time.
+      expect(
+        v(
+          swap(
+            '          GH_TOKEN: \${{ steps.app.outputs.token }}\n',
+            '          GH_TOKEN: \${{ steps.app.outputs.token }}\n          KEY: \${{ secrets.RELEASE_TAG_APP_PRIVATE_KEY }}\n',
+          ),
+        ),
+        contains(contains('the only secret')),
+      );
+      // The run step moving a ref, deleting one, pushing, or writing outside refs/tags/.
+      expect(
+        v(
+          swap(
+            r'gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref=',
+            r'gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs" -f ref=',
+          ),
+        ),
+        contains(contains('nothing else')),
+      );
+      expect(
+        v(swap('-f ref="refs/tags/\$TAG"', '-f ref="refs/heads/\$TAG"')),
+        contains(contains('nothing else')),
+      );
+      expect(
+        v(
+          swap(
+            '          echo "tagged',
+            '          gh api -X DELETE "repos/\$GITHUB_REPOSITORY/git/refs/tags/v1"\n          echo "tagged',
+          ),
+        ),
+        contains(contains('nothing else')),
+      );
+      expect(
+        v(
+          swap(
+            '          echo "tagged',
+            '          git push origin main\n          echo "tagged',
+          ),
+        ),
+        contains(contains('nothing else')),
+      );
+      expect(v(text), isEmpty);
     });
 
     test('release.yml: version tag or by hand, dry run by default, never overlapping, the gate is ci.yml\'s checks', () {

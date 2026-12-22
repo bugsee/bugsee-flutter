@@ -1,9 +1,9 @@
 # CI/CD
 
-Only `release.yml` publishes (pub.dev, on a pushed version tag; see "Releases" below). Nothing else here publishes, tags or
+Only `release.yml` publishes (pub.dev, on a pushed version tag; see "Releases" below), and only `tag-release.yml` creates that tag. Nothing else here publishes, tags or
 deploys. All workflows except `claude-review.yml` (owned by the org's shared workflow, which needs
 `pull-requests`/`issues` write, `id-token` write and a secret) use top-level `permissions: contents: read`
-and checkout with `persist-credentials: false`; the one other permission is `id-token: write` on the two publishing jobs and the `update-sdk-metadata` job of `release.yml`.
+and checkout with `persist-credentials: false`; the one other permission is `id-token: write` on the two publishing jobs and the `update-sdk-metadata` job of `release.yml`. The one secret is `tag-release.yml`'s GitHub App key, in its `tag` job only.
 
 ## Workflows
 
@@ -12,6 +12,7 @@ and checkout with `persist-credentials: false`; the one other permission is `id-
 | `ci.yml` | PR, push to `main` | Format, bridge and option codegen, analyze + test + iOS build, Android APK build, `pub publish --dry-run`, the `pana` score, and the aggregate `ci-ok` |
 | `native-pins.yml` | weekly (Mon 06:17 UTC), manual | Verifies the pins in `native-versions.json` still exist upstream, and that the vendored option manifests are still the SDKs' published ones (`dart scripts/sync_option_manifests.dart --check`). Network checks live only here, never in PR CI |
 | `release.yml` | push of a tag `v<version>`, manual (always a dry run) | The release: gate, then publish `bugsee_flutter`, then `bugsee_flutter_feedback`, to pub.dev with OIDC, then update the SDK version file. See "Releases" |
+| `tag-release.yml` | manual (from `main`) | Checks the release (main has not moved, `scripts/check_release.sh`, `ci-ok`, the tag absent), waits for the `release-tag` approval, then creates the annotated tag `v<version>` with a GitHub App token, which starts `release.yml`. See "Releases" |
 | `claude-review.yml` | PR opened / updated | Calls the shared org review workflow. Advisory; do not require it (needs an org secret, unavailable to fork PRs). Do not edit it here |
 
 ### `ci.yml` jobs and check names
@@ -168,10 +169,36 @@ in the first step) runs the `gate` only (it includes the dry runs of both packag
   holds `id-token: write`, needs `gate`, and publishes in a step that runs on a tag push only; `id-token: write` appears nowhere else but the `update-sdk-metadata` job, which must need `publish-core`, run on a tag push only in `environment: sdk-metadata`, hold exactly `id-token: write`, have no `run` step, checkout or secret, and pin the action by full SHA (mutation
   tests show each break failing); the gate repeats `ci.yml`'s format and codegen commands. `test/release_scripts_test.dart` runs both scripts
   (the pub.dev one against a local server). `scripts/pub_dev_status.sh` treats anything but 200/404 as an error, never as "not there".
+- **Tagging (`tag-release.yml`).** Actions, `tag-release`, Run workflow from `main`. The `check` job (read-only, no secret) refuses a run that is not on `main`,
+  a `main` that moved after the dispatch, a version that differs between the pubspecs and the CHANGELOG tops (`scripts/check_release.sh`), a commit without
+  a green `ci-ok`, and an existing tag (its step summary names the commit and the tag, which is what a reviewer approves). The `tag` job runs in the
+  `release-tag` environment (required reviewers); after the approval, which may come hours later, it first re-checks with the read-only token that `main`
+  is still that commit (a fix or revert that landed meanwhile is never skipped: run it again), then mints a GitHub App installation token
+  (`actions/create-github-app-token`, pinned by SHA) for this repository with `contents: write` only, and creates the annotated tag (message: the version,
+  unsigned, like `v10.0.0-beta.1`) on the checked commit through the REST API, with no checkout. Why an App: a tag pushed with the workflow's
+  `GITHUB_TOKEN` starts no other workflow, so `release.yml` would never run; why not call `release.yml` from it: pub.dev publishes only from a tag-push run.
+  The App's push is a real push event, so `release.yml` runs unchanged. **A release is three approvals:** `release-tag`, then `pub.dev` for `publish-core`,
+  then `pub.dev` again for `publish-feedback` (the two jobs run one after the other, and each waits for its own approval; approving only the first
+  publishes the core and leaves the feedback package pending: approve it, or reject it and publish it later by hand). While the feedback package is not
+  on pub.dev yet, its job still needs the approval before it can report that it skips. `sdk-metadata` has no reviewers.
+  **Self-review** is allowed on `release-tag` and `pub.dev` (`prevent_self_review: false`, the setting of 2026-12): with two maintainers, one can
+  dispatch and approve. Turning on "Prevent self-review" on both makes every release need the other maintainer: a choice for the owner, not a default.
+  **Setup** (GitHub settings, not repo files): a GitHub App with repository permission Contents read and write (nothing else), installed on
+  `bugsee/bugsee-flutter` only; environment `release-tag` with required reviewers and deployment branches limited to `main`, holding the variable
+  `RELEASE_TAG_APP_CLIENT_ID` (the App's client id) and the secret `RELEASE_TAG_APP_PRIVATE_KEY`. **Two tag rulesets on `refs/tags/v*`**, because a
+  bypass covers every rule of its ruleset: "Release tag creation (v*)" (rule `creation`; bypass: the Admin role and the App) and "Release tags (v*)"
+  (rules `update`, `deletion`, `non_fast_forward`; bypass: the Admin role only). So the App may create a release tag and can never move or delete one,
+  whatever its token's `contents: write` would otherwise allow. Check with
+  `gh api repos/bugsee/bugsee-flutter/environments/release-tag` and `gh api repos/bugsee/bugsee-flutter/rulesets`. Guard: `tagReleaseViolations` in
+  `test/native_versions_test.dart` (started by hand only; each check read as its test AND its `exit 1`; no condition in the file but the refusal of a run
+  outside `main`; `needs: [check]`, the environment and no checkout in `tag`; its first step the re-check of `main` with the read-only token; the action
+  pinned with exactly those inputs; the key the only secret; the last step creating one ref under `refs/tags/` and nothing else; mutation tests for each).
+- **Tagging by hand** still works (an admin, or anyone the ruleset lets create `v*` tags): `git tag -a v<version> -m "<version>" <commit> && git push origin v<version>`
+  on the commit with a green `ci-ok`. `-s` needs a signing key; the release tags so far are annotated, not signed.
 - **Manual fallback.** From a clean checkout of the tag on the floor Flutter: `flutter pub publish` for the core, wait until it is live, then
   `scripts/publish_feedback.sh --publish`. Never from an agent.
 
-Maintainer setup (nothing here applies it): see the PR description of the release pipeline and PLAN.md, release checklist step 7.
+Maintainer setup (nothing here applies it): see the PR description of the release pipeline, "Tagging" above and PLAN.md, release checklist steps 0 and 7.
 
 ## Default branch
 

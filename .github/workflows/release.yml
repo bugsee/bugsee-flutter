@@ -1,27 +1,40 @@
 name: release
 
-# The only workflow that publishes. Pushing a tag `v<version>` releases BOTH packages from that
-# commit, in lock-step: `bugsee_flutter` first, then (once it is live on pub.dev)
-# `bugsee_flutter_feedback`. Authentication is pub.dev's automated publishing (GitHub OIDC): there
-# is no secret and no stored credential. pub.dev accepts it only from a run triggered by a tag push,
-# so a manual run (`workflow_dispatch`) is always a dry run: it runs the whole gate (which includes
-# the dry runs of both packages) and the publish jobs do not run. See .github/CI.md ("Releases") and PLAN.md ("Release checklist").
+# The only workflow that tags a release and the only one that publishes. One file, one button, two runs:
+#
+#   1. Actions, `release`, Run workflow from `main` with `dryRun` false: the whole gate (below), then,
+#      after the `release-tag` approval, the `tag` job creates the annotated tag `v<version>` with a
+#      GitHub App token. With `dryRun` true (the default) it is a rehearsal: the gate only.
+#   2. That tag push starts this workflow again: the gate on the tagged commit, then BOTH packages are
+#      published from it, in lock-step: `bugsee_flutter` first, then (once it is live on pub.dev)
+#      `bugsee_flutter_feedback`, each after its own `pub.dev` approval.
+#
+# Why two runs: pub.dev accepts automated publishing (GitHub OIDC; no secret, no stored credential) only
+# from a run triggered by pushing a tag that matches `v{{version}}`, so the run that creates the tag cannot
+# publish. Why an App token: a tag pushed with the workflow's GITHUB_TOKEN starts no other workflow, so
+# run 2 would never start. A tag pushed by hand (`git tag -a`) starts run 2 the same way.
+# See .github/CI.md ("Releases") and PLAN.md ("Release checklist").
 #
 # Safety, in the order a run meets it:
-#   gate            read-only; tag is on main, tag == both pubspecs and both CHANGELOG tops, ci-ok was
-#                   green on the commit, format / codegen / analyze / test / pub dry-run / archive / pana checks
-#   publish-core    needs gate; `environment: pub.dev` (reviewers); the only job with id-token (core)
+#   gate            read-only, no secret; tag push: the tag is on main; release by hand: run from main,
+#                   main not moved, the tag absent; both: the version of both pubspecs and both CHANGELOG
+#                   tops, ci-ok green on the commit, format / codegen / analyze / test / pub dry-run /
+#                   archive / pana checks
+#   tag             manual release only; needs gate; `environment: release-tag` (reviewers); re-checks
+#                   main with the read-only token, then the App token (contents: write, this repository
+#                   only) creates one ref under refs/tags/ and nothing else; no checkout
+#   publish-core    tag push only; needs gate; `environment: pub.dev` (reviewers); the only job with id-token (core)
 #   publish-feedback  needs gate + publish-core; same environment; waits for the core to be live
 #   update-sdk-metadata  needs publish-core; tag push only; `environment: sdk-metadata`; holds only its
 #                   AWS OIDC token (no pub.dev, no secret); keeps `latest` in the SDK version file current
-# test/native_versions_test.dart ("release workflow") fails if any of that is weakened.
+# test/native_versions_test.dart ("workflows") fails if any of that is weakened.
 on:
   push:
     tags: ['v[0-9]*.[0-9]*.[0-9]*']
   workflow_dispatch:
     inputs:
       dryRun:
-        description: 'Dry run (the only mode pub.dev accepts outside a tag push: leave true)'
+        description: 'Dry run (the gate only). Untick to release: the gate, then the tag v<version> after the release-tag approval; its push publishes'
         type: boolean
         default: true
 
@@ -30,9 +43,11 @@ permissions:
 
 # Two releases never overlap, and a running release is never cancelled half way. GitHub keeps one
 # running and ONE pending run per group: a third tag push replaces the pending one (re-push it).
-# A manual rehearsal has a group of its own, so it can neither wait behind nor displace a release.
+# Manual releases (the tagging runs) share a group of their own, so two never race for one tag and
+# neither waits behind a publishing run. A rehearsal has a group of its own, so it can neither wait
+# behind nor displace a release.
 concurrency:
-  group: ${{ github.event_name == 'push' && 'release' || format('release-dry-{0}', github.run_id) }}
+  group: ${{ github.event_name == 'push' && 'release' || (inputs.dryRun && format('release-dry-{0}', github.run_id) || 'release-tag') }}
   cancel-in-progress: false
 
 jobs:
@@ -46,11 +61,15 @@ jobs:
       checks: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      sha: ${{ github.sha }}
     steps:
-      - name: A manual run is a dry run
-        if: github.event_name == 'workflow_dispatch' && !inputs.dryRun
+      - name: A release is cut from main only
+        if: github.event_name == 'workflow_dispatch' && !inputs.dryRun && github.ref != 'refs/heads/main'
+        env:
+          REF: ${{ github.ref }}
         run: |
-          echo "::error::pub.dev accepts automated publishing only from a tag push; a manual run is a dry run. Push the tag instead."
+          echo "::error::a release is tagged from main only (this run is on $REF): pick main in 'Use workflow from', or leave dryRun on for a rehearsal"
           exit 1
       - uses: actions/checkout@v7
         with:
@@ -78,9 +97,10 @@ jobs:
           fi
           version="$(scripts/check_release.sh "$tag")"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "release $version (tag $tag)" >> "$GITHUB_STEP_SUMMARY"
       - name: ci-ok passed on this commit
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || !inputs.dryRun
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -90,6 +110,30 @@ jobs:
             echo "::error::no successful ci-ok check run on $GITHUB_SHA: wait for ci to finish on main, or fix it"
             exit 1
           fi
+      # A release by hand tags the head of main, once, after this gate and its approval.
+      - name: main has not moved since the dispatch
+        if: github.event_name == 'workflow_dispatch' && !inputs.dryRun
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::main moved to $head after this run started ($GITHUB_SHA): run it again"
+            exit 1
+          fi
+      - name: The tag does not exist yet
+        if: github.event_name == 'workflow_dispatch' && !inputs.dryRun
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          n="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" \
+            --jq "[.[] | select(.ref == \"refs/tags/$TAG\")] | length")"
+          if [ "$n" != 0 ]; then
+            echo "::error::$TAG exists already: bump the version (pubspecs, CHANGELOGs) for a new release"
+            exit 1
+          fi
+          echo "after the release-tag approval: tag $GITHUB_SHA as $TAG (approve only while it is the head of main)" | tee -a "$GITHUB_STEP_SUMMARY"
       # The floor, like the checks that depend on formatter output (see ci.yml).
       - uses: subosito/flutter-action@v2
         with:
@@ -252,3 +296,49 @@ jobs:
           sdk: flutter
           version: ${{ needs.publish-core.outputs.version }}
           role-to-assume: ${{ vars.SDK_METADATA_ROLE_ARN }}
+
+  # The second half of a release by hand (dryRun false): after the gate passed and a `release-tag`
+  # reviewer approved, create the annotated tag `v<version>` on the gated commit. Its push starts this
+  # workflow again, which publishes. The App token can only create the tag: the ruleset "Release tags
+  # (v*)", which forbids moving or deleting one, does not list the App as a bypass actor.
+  tag:
+    name: create the tag
+    needs: [gate]
+    if: github.event_name == 'workflow_dispatch' && !inputs.dryRun
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-tag
+    permissions:
+      contents: read
+    steps:
+      # The approval may come hours later: tag only while the gated commit is still the head of main.
+      - name: main is still the gated commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$head" != "$SHA" ]; then
+            echo "::error::main moved to $head while this run waited for approval ($SHA was gated): run the release again"
+            exit 1
+          fi
+      - name: Mint the tagging token
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_TAG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_TAG_APP_PRIVATE_KEY }}
+          repositories: bugsee-flutter
+          permission-contents: write
+      - name: Create the annotated tag
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ needs.gate.outputs.tag }}
+          VERSION: ${{ needs.gate.outputs.version }}
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          # The tag object first, then the ref that publishes it (an existing ref is a 422: nothing is moved).
+          object="$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f tag="$TAG" -f message="$VERSION" -f object="$SHA" -f type=commit --jq .sha)"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$object" > /dev/null
+          echo "tagged $SHA as $TAG; its push starts the publishing run of this workflow" | tee -a "$GITHUB_STEP_SUMMARY"

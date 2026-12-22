@@ -119,6 +119,7 @@ never tags or publishes. The one-time setup (step 0) is by hand on pub.dev and G
    - GitHub, Settings, Environments: create `pub.dev` with required reviewers, and "deployment branches and tags" limited to the `v*` tags.
    - GitHub, Settings, Rules, tags: a ruleset on `v*` so only maintainers can create tags and nobody can move or delete one.
    - GitHub, Settings, Environments: create `sdk-metadata` and set its variable `SDK_METADATA_ROLE_ARN` (the AWS role the OIDC token assumes, set up separately); limit its "deployment branches and tags" to the `v*` tags, the same as `pub.dev`, so only a tag-push run can enter it; until the variable is set the `update-sdk-metadata` job fails (the core is already on pub.dev: set the variable, then *Re-run failed jobs*).
+   - The tagging workflow (`.github/CI.md`, "Releases", "Tagging"): a GitHub App with Contents read and write on this repository only; GitHub, Settings, Environments: create `release-tag` with required reviewers, deployment branches limited to `main`, the variable `RELEASE_TAG_APP_CLIENT_ID` and the secret `RELEASE_TAG_APP_PRIVATE_KEY`; add the App to the bypass list of the `v*` tag ruleset.
    - Rehearse: Actions, `release`, Run workflow, `dryRun` true (needs `release.yml` on the default branch). It runs the gate only (with the dry runs of both packages); the publish jobs run on a tag push only, so the first real run is the first time the environment approval, OIDC and the upload are exercised.
 
 1. **Decide** the open questions above (publish or not, name and publisher, the first version, the default branch).
@@ -138,8 +139,9 @@ never tags or publishes. The one-time setup (step 0) is by hand on pub.dev and G
    scripts/publish_feedback.sh                # the feedback package: a dry run by default, then the archive check
    flutter pub publish --to-archive=/tmp/core.tar.gz && scripts/check_pub_archive.sh /tmp/core.tar.gz
    ```
-7. **Tag and let the workflow publish.** On `main`, with `ci-ok` green on the release commit, push the tag `v<version>` (the form the 9.x tags use;
-   `git tag -s v<version> && git push origin v<version>`). `release.yml` runs the gate, waits for the `pub.dev` environment approval, publishes the
+7. **Tag and let the workflow publish.** With `ci-ok` green on the head of `main` (the release commit): Actions, `tag-release`, Run workflow from `main`,
+   then approve the `release-tag` environment; it creates the tag `v<version>` (the form the 9.x tags use) and its push starts `release.yml`. By hand
+   instead: `git tag -a v<version> -m "<version>" <commit> && git push origin v<version>` (`-s` only with a signing key). `release.yml` runs the gate, waits for the `pub.dev` environment approval, publishes the
    core, waits until it is live, then publishes the feedback package; once the core is published, the `update-sdk-metadata` job raises `latest` in `https://download.bugsee.com/sdk/meta/flutter/latest.json` (a pre-release tag leaves `latest` alone on purpose: the job succeeds without a change) (its own job, holding only an AWS OIDC token). Manual fallback if the workflow cannot be used: the core first (`flutter pub
    publish` from the repository root), wait until it is live on pub.dev, then `scripts/publish_feedback.sh --publish`.
 8. **Release notes.** Write the GitHub release for the tag from the CHANGELOG.

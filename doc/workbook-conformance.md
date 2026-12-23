@@ -10,7 +10,7 @@ How to read the columns:
 * **Where**: the implementation (Java and Objective-C paths are under `android/src/main/java/com/bugsee/flutter/` and
   `ios/bugsee_flutter/Sources/bugsee_flutter_wrapper/`).
 * **Guard**: tests and drift guards that fail when it breaks (`test/` is Dart, `JUnit` is `android/src/test/java/com/bugsee/flutter/`,
-  `XCTest` is `ios/wrapper_tests/Tests/BugseeFlutterWrapperTests/`). CI runs the Dart tests, the JUnit tests and the XCTests.
+  `XCTest` is `ios/wrapper_tests/Tests/BugseeFlutterWrapperTests/`). CI runs the Dart tests, the JUnit tests and the XCTests (the XCTests on pushes to `main`; a PR runs them on a Mac with `scripts/check_ios.sh` before it is opened).
 * **Device**: the scenario of the device harness in [verification.md](verification.md) (1 registration, 2 native crash, 3 report
   handlers, 4 exceptions, 5 release and profile, 6 crash across an update, 7 secure rectangles at other densities, 8 hot restart,
   9 screenshot by render mode). The harness is **not** run in CI, and every scenario ran on an Android emulator (API 30) or an iOS

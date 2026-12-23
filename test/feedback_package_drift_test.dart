@@ -660,8 +660,8 @@ void main() {
       expect(test, contains('cd $pkg && flutter analyze'));
       expect(test, contains('cd $pkg && flutter test'));
       expect(
-        test,
-        contains('cd example && flutter build ios --debug --no-codesign'),
+        read('scripts/check_ios.sh'),
+        contains('(cd example && flutter build ios --debug --no-codesign)'),
       );
       expect(
         job('build-android'),
@@ -672,12 +672,10 @@ void main() {
     test(
       'the iOS glue tests run under the scheme the test package declares',
       () {
+        final script = read('scripts/check_ios.sh');
+        expect(script, contains('cd $pkg/ios/feedback_wrapper_tests'));
         expect(
-          job('test'),
-          contains('cd ../../$pkg/ios/feedback_wrapper_tests'),
-        );
-        expect(
-          job('test'),
+          script,
           contains(
             'xcodebuild test -scheme bugsee_flutter_feedback_wrapper_tests',
           ),
@@ -750,6 +748,7 @@ void main() {
         'bridge-codegen',
         'options-codegen',
         'test',
+        'ios',
         'build-android',
         'publish-check',
         'pana',

@@ -779,21 +779,21 @@ void main() {
         "^\\s*flutter-version: '${RegExp.escape(flutterPin['min'] as String)}'\\s*\$",
         multiLine: true,
       );
-      // Both the macOS test job and the Linux apk job must run the floor.
+      // The test, ios and apk jobs must run the floor.
       expect(
         RegExp(
           r'^\s*flutter-version: \$\{\{ matrix\.flutter-version \}\}\s*$',
           multiLine: true,
         ).allMatches(live).length,
-        2,
+        3,
         reason: 'each job must read the version from its matrix',
       );
-      // Two matrices plus the format job pinned to the floor.
+      // Three matrices plus the format job pinned to the floor.
       expect(
         floor.allMatches(live).length,
-        7,
+        8,
         reason:
-            'floor must be in both matrices, the format job, bridge-codegen, '
+            'floor must be in the three matrices, the format job, bridge-codegen, '
             'options-codegen, publish-check and pana',
       );
       for (final job in [
@@ -816,9 +816,26 @@ void main() {
       );
     });
 
-    test('runs on macOS and builds iOS and Android', () {
-      expect(live, contains('runs-on: macos-latest'));
-      expect(live, contains('flutter build ios --debug --no-codesign'));
+    test('builds iOS (script, macOS, pushes only) and Android', () {
+      final jobs = jobsOf(live);
+      final ios = jobs['ios']!;
+      // Intel: the arm64 pool (macos-latest) had "capacity constraints" in 2026-12.
+      expect(ios, contains('runs-on: macos-26-intel'));
+      expect(live, contains('\n  workflow_dispatch:\n'));
+      // Skipped on a PR only; the same script runs on a Mac before the PR is opened.
+      expect(ios, contains("    if: github.event_name != 'pull_request'\n"));
+      expect(
+        ios,
+        contains(
+          "run: scripts/check_ios.sh \${{ matrix.channel == 'floor' && '--no-xctest' || '' }}",
+        ),
+      );
+      expect(jobs['test'], contains('runs-on: ubuntu-latest'));
+      expect(jobs['test'], contains('run: flutter test'));
+      final script = read('scripts/check_ios.sh');
+      expect(script, contains('flutter build ios --debug --no-codesign'));
+      expect(script, contains('flutter pub get --enforce-lockfile'));
+      expect(script, contains("trap 'rm -rf \"\$root/build/ios\"' EXIT"));
       expect(live, contains('flutter build apk --debug'));
     });
 
@@ -835,9 +852,10 @@ void main() {
 
     test('checks the bridge codegen and runs the iOS wrapper tests', () {
       expect(live, contains('dart scripts/generate_pigeon.dart --check'));
-      expect(live, contains('cd ios/wrapper_tests'));
+      final script = read('scripts/check_ios.sh');
+      expect(script, contains('cd ios/wrapper_tests'));
       expect(
-        live,
+        script,
         contains('xcodebuild test -scheme bugsee_flutter_wrapper_tests'),
       );
       // The scheme the workflow names is the package's name.
@@ -1650,10 +1668,14 @@ void main() {
       // The step that actually fails the job.
       expect(
         okJob,
-        contains('jq -e \'all(.[]; .result == "success")\''),
-        reason: 'ci-ok must fail unless every needed job succeeded',
+        contains(
+          'jq -e --arg event "\$EVENT" \'all(to_entries[]; .value.result == "success" or '
+          '(.key == "ios" and .value.result == "skipped" and \$event == "pull_request"))\'',
+        ),
+        reason: 'ci-ok must fail unless every needed job succeeded (ios: skipped on a PR only)',
       );
       expect(okJob, contains(r'NEEDS: ${{ toJSON(needs) }}'));
+      expect(okJob, contains(r'EVENT: ${{ github.event_name }}'));
     });
 
     test(

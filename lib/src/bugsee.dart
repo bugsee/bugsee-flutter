@@ -99,7 +99,8 @@ abstract final class Bugsee {
   /// * [includingIntermediate]: also the report snapshots, the data already set aside for a report
   ///   that is not bundled yet. Default `false`.
   /// * [includingBundles]: also the finished report bundles, including those not uploaded yet.
-  ///   Default `false`.
+  ///   Default `false`. On iOS a bundle that is uploading, or a report still being bundled, is
+  ///   kept and the result is `false`; call again once it has finished.
   ///
   /// iOS documents that crashes not yet reported are kept (the next launch can still report them),
   /// and so are the baselines its anomaly detection has learned; Android's documentation names

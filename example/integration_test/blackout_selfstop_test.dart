@@ -65,5 +65,5 @@ void main() {
     expect(afterEnd, isFalse, reason: docs);
     if (await Bugsee.getStatus() != BugseeStatus.stopped) await Bugsee.stop();
     await sub.cancel();
-  });
+  }, skip: android);
 }

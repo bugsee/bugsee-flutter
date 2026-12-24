@@ -390,7 +390,7 @@ Bugsee records what makes a bug reproducible, so decide what must not be recorde
 | `dart:io` network traffic (opt-in) | `installNetworkCapture` is never called by `launch`; `setNetworkFilter` runs first and **fails closed** (a throw, a wrong type or a hang drops the event); the SDK's default sanitizer still runs after it; text bodies only, up to `captureNetworkBodySizeLimit` (20 KiB default, capped at 2 MiB); requests to Bugsee itself are never recorded |
 | `print` / `debugPrint` (opt-in) and `Bugsee.log` | `setLogFilter` (fails closed), `captureLogsLevel`; **the SDKs have no log sanitizer** |
 | Dart errors (exception text and stack) | the text is whatever your error says (a `FlutterError` contributes its summary only); the SDKs' filters do not apply to it |
-| Attributes, events, traces, breadcrumbs, user identifier | what you pass |
+| Attributes, events, traces, breadcrumbs, user identifier | what you pass; `setBreadcrumbFilter` runs on every breadcrumb (the SDK's own included) and **fails closed** |
 | Everything the SDK itself captures (device and OS info, SDK logs, touches, crashes) | the SDK's options |
 
 Know these limits:
@@ -399,8 +399,13 @@ Know these limits:
   (the `FlutterError` dump of a real app included), and **the Dart log filter does not apply to that echo**. On Android add a native
   `Bugsee.setLogEventFilter` that drops `LogSource.LogCat` events tagged `flutter` (a debug build warns once; the Kotlin snippet is in
   [doc/logs.md](doc/logs.md)). iOS recorded no echo on the simulator.
-- **Android HTTP breadcrumbs** (with `captureBreadcrumbs` on) keep the URL's query as given; the SDK relies on a breadcrumb filter. Redact the
-  URL in the network filter, which runs first.
+- **HTTP breadcrumbs** (with `captureBreadcrumbs` on): since 7.6.0 both SDKs apply the default query sanitizer to the `url` of an `http` crumb
+  (unless `captureNetworkUseDefaultSanitizer` is off; Android 7.4.2 kept it verbatim). For what the sanitizer does not cover (other keys, the message,
+  your own rules, the sanitizer off), redact the URL in the network filter, which runs first, and/or set `Bugsee.setBreadcrumbFilter((crumb) => ...)` (return the crumb, edited or not, or `null` to
+  drop it; it fails closed: a throw or no answer in 8 s drops the breadcrumb). The plugin installs the SDK's breadcrumb filter only while you set one, and the SDK has one slot:
+  **setting a Dart filter replaces a native breadcrumb filter you installed earlier** (on Android also the manifest `com.bugsee.filter.breadcrumb` one, for the rest of the process),
+  and `setBreadcrumbFilter(null)` leaves no breadcrumb filter (install your native one again). Call it **before `Bugsee.launch`**; breadcrumbs recorded earlier (Android auto-init)
+  are not filtered. Each dropped breadcrumb costs Android one pooled entry for the session (SDK-side).
 - **Secure views** do not cover a region's first frame, pixels drawn outside its subtree (an `Overlay` magnifier or tooltip), and are
   verified in portrait on iOS only; see the widget's dartdoc.
 - Nothing is recorded, and nothing is queued, before the SDK is launching or launched.

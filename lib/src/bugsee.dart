@@ -241,13 +241,44 @@ abstract final class Bugsee {
   static Future<void> log(String message, {LogLevel level = LogLevel.info}) =>
       _runtime.log(message, level);
 
-  /// Adds a [BugseeBreadcrumb] to the report's trail. Completes with whether the SDK was handed
+  /// Adds a [BugseeBreadcrumb] to the report's trail. A message is required (the field is nullable
+  /// only because the SDKs' own breadcrumbs have none): without one it throws a
+  /// [BugseeArgumentException] and nothing reaches native. Completes with whether the SDK was handed
   /// it; `false` means it was not: breadcrumb capture is off (**the default on both SDKs**: enable
   /// it with `BugseeOptions(captureBreadcrumbs: true)`), or the SDK is not launching or launched
   /// (before launch, and after [stop]). Handing it over
-  /// is not proof it is recorded (the app's breadcrumb filter, set natively, may drop it).
+  /// is not proof it is recorded (a breadcrumb filter, [setBreadcrumbFilter] or one set natively, may drop it).
   static Future<bool> addBreadcrumb(BugseeBreadcrumb breadcrumb) =>
       _runtime.addBreadcrumb(breadcrumb);
+
+  /// Sets the filter every breadcrumb passes before it is recorded; `null` removes it. A later call
+  /// replaces it. Use it to redact: the breadcrumbs the SDK makes itself (with `captureBreadcrumbs`
+  /// on; since 7.6.0 both SDKs already apply the default query sanitizer to an `http` crumb's `url`, so use this
+  /// for what it does not cover: other keys, the message, your own rules, or the sanitizer turned off, see
+  /// `doc/network.md`) and the ones
+  /// [addBreadcrumb] adds. The filter returns the breadcrumb (as a new [BugseeBreadcrumb] if edited)
+  /// or `null` to drop it, and may be async.
+  ///
+  /// **Fails closed**: a filter that throws, returns something invalid or takes longer than
+  /// 8 seconds drops that breadcrumb, and so does an app with no Dart filter
+  /// running (an engine detached, a hot restart) once one was set: nothing is recorded unfiltered.
+  /// A failure is warned about once in debug builds (the exception type only, never its message,
+  /// which may quote the data being redacted) and is not sent to `FlutterError.onError`.
+  /// Only while a filter is set does the plugin install the SDK's own breadcrumb filter, so an app
+  /// that sets none keeps its native one. **Setting a Dart filter REPLACES a native breadcrumb
+  /// filter the app installed earlier** (on Android also the manifest one,
+  /// `com.bugsee.filter.breadcrumb`, which then stops applying for the process), the SDK has one
+  /// slot and the plugin cannot read the old one back; and **`null` leaves NO breadcrumb filter**
+  /// (it does not bring the earlier one back): the app must install its native filter again. A
+  /// native filter set after this replaces it too.
+  ///
+  /// **When**: call it BEFORE [launch]; both SDKs keep a filter set before launch (read from SDK
+  /// source, not device-measured). Breadcrumbs recorded before the call (Android auto-init) are not
+  /// filtered. Each dropped breadcrumb costs Android one pooled entry for the session (SDK-side;
+  /// the SDK falls back to normal allocation). Each breadcrumb is one round trip to Dart: keep the
+  /// filter quick.
+  static Future<void> setBreadcrumbFilter(BugseeBreadcrumbFilter? filter) =>
+      _runtime.setBreadcrumbFilter(filter);
 
   // ---- Notifications, blackout, reports ---------------------------------------------------------
 

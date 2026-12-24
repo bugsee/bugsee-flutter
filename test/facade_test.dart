@@ -491,6 +491,14 @@ void main() {
   });
 
   group('breadcrumbs', () {
+    test('a breadcrumb without a message is refused before native', () async {
+      await expectLater(
+        Bugsee.addBreadcrumb(const BugseeBreadcrumb(category: 'c')),
+        throwsA(isA<BugseeArgumentException>()),
+      );
+      expect(native.calls, isEmpty);
+    });
+
     test('crosses with the level NAME and the data copy, and says whether the SDK took it', () async {
       final accepted = await Bugsee.addBreadcrumb(
         const BugseeBreadcrumb(

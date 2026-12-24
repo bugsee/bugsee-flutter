@@ -1102,6 +1102,151 @@ class BreadcrumbMessage {
   }
 }
 
+/// One breadcrumb the SDK asks the app's Dart filter about (`Bugsee.setBreadcrumbFilter`).
+/// [requestId] is opaque and names the question in [BugseeBridgeHostApi.answerBreadcrumbFilter].
+/// [level] is the NAME (as in [BreadcrumbMessage]; native maps its own numbers, and drops the crumb
+/// when it cannot name one). [data] holds only what the standard codec carries (null, bool, number,
+/// String, List, Map with String keys): a crumb whose data holds anything else is dropped natively,
+/// never sent.
+class BreadcrumbFilterRequestMessage {
+  BreadcrumbFilterRequestMessage({
+    required this.requestId,
+    required this.category,
+    required this.level,
+    this.message,
+    required this.type,
+    this.data,
+  });
+
+  String requestId;
+
+  String category;
+
+  String level;
+
+  /// Null on Android when the SDK made the crumb without a message (its own `http`, navigation and
+  /// gesture crumbs have none); iOS sends an empty string there (the SDK sets `message ?: @""`).
+  String? message;
+
+  String type;
+
+  Map<String, Object?>? data;
+
+  List<Object?> _toList() {
+    return <Object?>[requestId, category, level, message, type, data];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static BreadcrumbFilterRequestMessage decode(Object result) {
+    result as List<Object?>;
+    return BreadcrumbFilterRequestMessage(
+      requestId: result[0]! as String,
+      category: result[1]! as String,
+      level: result[2]! as String,
+      message: result[3] as String?,
+      type: result[4]! as String,
+      data: (result[5] as Map<Object?, Object?>?)?.cast<String, Object?>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! BreadcrumbFilterRequestMessage ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(requestId, other.requestId) &&
+        _deepEquals(category, other.category) &&
+        _deepEquals(level, other.level) &&
+        _deepEquals(message, other.message) &&
+        _deepEquals(type, other.type) &&
+        _deepEquals(data, other.data);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'BreadcrumbFilterRequestMessage(requestId: $requestId, category: $category, level: $level, message: $message, type: $type, data: $data)';
+  }
+}
+
+/// Dart's answer for one breadcrumb: like [BreadcrumbMessage], but [message] may be null (a crumb
+/// the SDK made without one stays without one).
+class BreadcrumbFilterAnswerMessage {
+  BreadcrumbFilterAnswerMessage({
+    required this.category,
+    required this.level,
+    this.message,
+    required this.type,
+    this.data,
+  });
+
+  String category;
+
+  String level;
+
+  String? message;
+
+  String type;
+
+  Map<String, Object?>? data;
+
+  List<Object?> _toList() {
+    return <Object?>[category, level, message, type, data];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static BreadcrumbFilterAnswerMessage decode(Object result) {
+    result as List<Object?>;
+    return BreadcrumbFilterAnswerMessage(
+      category: result[0]! as String,
+      level: result[1]! as String,
+      message: result[2] as String?,
+      type: result[3]! as String,
+      data: (result[4] as Map<Object?, Object?>?)?.cast<String, Object?>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! BreadcrumbFilterAnswerMessage ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(category, other.category) &&
+        _deepEquals(level, other.level) &&
+        _deepEquals(message, other.message) &&
+        _deepEquals(type, other.type) &&
+        _deepEquals(data, other.data);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'BreadcrumbFilterAnswerMessage(category: $category, level: $level, message: $message, type: $type, data: $data)';
+  }
+}
+
 /// One line of Dart output the log capture (Phase 5d: `print`, `debugPrint`, `Bugsee.forwardLog`)
 /// hands to the SDK. Strings and integers only (no Pigeon enum: Pigeon sends an ordinal).
 ///
@@ -1382,11 +1527,17 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is BreadcrumbMessage) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is LogLineMessage) {
+    } else if (value is BreadcrumbFilterRequestMessage) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is NetworkEventMessage) {
+    } else if (value is BreadcrumbFilterAnswerMessage) {
       buffer.putUint8(143);
+      writeValue(buffer, value.encode());
+    } else if (value is LogLineMessage) {
+      buffer.putUint8(144);
+      writeValue(buffer, value.encode());
+    } else if (value is NetworkEventMessage) {
+      buffer.putUint8(145);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1423,8 +1574,12 @@ class _PigeonCodec extends StandardMessageCodec {
       case 141:
         return BreadcrumbMessage.decode(readValue(buffer)!);
       case 142:
-        return LogLineMessage.decode(readValue(buffer)!);
+        return BreadcrumbFilterRequestMessage.decode(readValue(buffer)!);
       case 143:
+        return BreadcrumbFilterAnswerMessage.decode(readValue(buffer)!);
+      case 144:
+        return LogLineMessage.decode(readValue(buffer)!);
+      case 145:
         return NetworkEventMessage.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -2558,6 +2713,59 @@ class BugseeBridgeHostApi {
     return pigeonVar_replyValue! as bool;
   }
 
+  /// Dart has (true) or no longer has (false) a breadcrumb filter. The first `true` of the process
+  /// installs the SDK's own breadcrumb filter; a `false` removes it when no engine has one. Throws a
+  /// PlatformException (`sdk-error`) when the SDK refuses, and then nothing changed. `false` also
+  /// answers (drops) every question this engine has not been answered yet. The SDK's filter stays
+  /// installed while an engine detaches or restarts: until a Dart filter is set again, every crumb is
+  /// dropped (fail closed), never recorded unfiltered.
+  Future<void> setBreadcrumbFilterEnabled(bool enabled) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.setBreadcrumbFilterEnabled$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[enabled],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  /// Dart's answer to one [BreadcrumbFilterRequestMessage]: the crumb to record (possibly edited), or
+  /// null to drop it. A late answer (native already dropped the crumb at its deadline) is ignored.
+  /// Returns whether the answer was still wanted.
+  Future<bool> answerBreadcrumbFilter(
+    String requestId,
+    BreadcrumbFilterAnswerMessage? crumb,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.answerBreadcrumbFilter$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[requestId, crumb],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
   /// [severity] is the SDK's internal integer (1..5) or null for unset. [fields] are the extra
   /// rows as a FLAT list `[key, value, key, value, ...]` (even length): a Pigeon map decodes to a
   /// hash map and loses the order, which Android's SDK preserves when given an ordered map (iOS's
@@ -2859,6 +3067,11 @@ abstract class BugseeBridgeFlutterApi {
   /// delivered while the SDK says the process is terminating.
   void onReportHandlerRequest(ReportHandlerRequestMessage request);
 
+  /// The SDK asks the breadcrumb filter. Native does NOT wait for this call's reply: it answers the
+  /// SDK itself (the crumb dropped) at its deadline, when this call fails (Dart not listening) or when
+  /// Dart answers with `answerBreadcrumbFilter`.
+  void onBreadcrumbFilterRequest(BreadcrumbFilterRequestMessage request);
+
   static void setUp(
     BugseeBridgeFlutterApi? api, {
     BinaryMessenger? binaryMessenger,
@@ -2908,6 +3121,32 @@ abstract class BugseeBridgeFlutterApi {
               args[0]! as ReportHandlerRequestMessage;
           try {
             api.onReportHandlerRequest(arg_request);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.bugsee_flutter.BugseeBridgeFlutterApi.onBreadcrumbFilterRequest$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final BreadcrumbFilterRequestMessage arg_request =
+              args[0]! as BreadcrumbFilterRequestMessage;
+          try {
+            api.onBreadcrumbFilterRequest(arg_request);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

@@ -8,7 +8,8 @@ export 'src/bugsee.dart' show Bugsee;
 export 'src/errors.dart'
     show AttributeFailure, BugseeArgumentException, BugseeAttributeException;
 export 'src/exceptions/error_capture.dart' show IsolateErrorListener;
-export 'src/facade/breadcrumb.dart' show BreadcrumbLevel, BugseeBreadcrumb;
+export 'src/facade/breadcrumb.dart'
+    show BreadcrumbLevel, BugseeBreadcrumb, BugseeBreadcrumbFilter;
 export 'src/launch.dart'
     show BugseeException, BugseeLaunchException, LaunchFailure, LaunchResult;
 export 'src/lifecycle_event.dart' show LifecycleEvent;

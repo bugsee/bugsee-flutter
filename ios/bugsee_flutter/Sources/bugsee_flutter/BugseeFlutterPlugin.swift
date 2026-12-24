@@ -36,6 +36,9 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
   // in the process-wide pipeline.
   private var reportOwner: Any?
 
+  // The breadcrumb filter (opt-in from Dart). One owner token per engine, like `reportOwner`.
+  private var breadcrumbOwner: Any?
+
   init(messenger: FlutterBinaryMessenger, registrar: FlutterPluginRegistrar) {
     self.messenger = messenger
     self.owner = BugseeFlutterPlugin.newOwner()
@@ -49,6 +52,7 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
     tracker?.refresh()
     // No phase is registered until Dart says so (`setReportHandlerPhases`).
     let dart = BugseeBridgeFlutterApi(binaryMessenger: messenger)
+    attachBreadcrumbFilter(dart: dart)
     reportOwner = BGSFlutterReportHandlerPipeline.shared().attachSink { request, unreachable in
       // On the main queue (the pipeline posts it there). Never waits for the reply: the SDK's
       // completion runs when Dart completes the handle, when the deadline passes, or when this
@@ -61,6 +65,27 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
           try await dart.onReportHandlerRequest(request: message)
         } catch {
           // No Dart handler (hot restart, teardown): answer for it, now.
+          unreachable()
+        }
+      }
+    }
+  }
+
+  private func attachBreadcrumbFilter(dart: BugseeBridgeFlutterApi) {
+    // No filter until Dart sets one (`setBreadcrumbFilterEnabled`).
+    breadcrumbOwner = BGSFlutterBreadcrumbFilter.shared().attachSink { request, unreachable in
+      // On the main queue (the filter posts it there). Never waits for the reply: the SDK's
+      // decision runs when Dart answers, at the deadline, or when this call fails.
+      let crumb = request.crumb
+      let message = BreadcrumbFilterRequestMessage(
+        requestId: request.requestId, category: crumb.category, level: crumb.level,
+        message: crumb.message, type: crumb.type,
+        data: crumb.data?.mapValues { $0 is NSNull ? nil : $0 })
+      Task { @MainActor in
+        do {
+          try await dart.onBreadcrumbFilterRequest(request: message)
+        } catch {
+          // No Dart filter (hot restart, teardown): drop the crumb, now.
           unreachable()
         }
       }
@@ -89,6 +114,11 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
       // Its created report, if any, goes with it; another engine's does not.
       files.resetOwner(owner)
       reportOwner = nil
+    }
+    // Its open breadcrumb questions are dropped; the SDK's filter stays (fail closed).
+    if let owner = breadcrumbOwner {
+      BGSFlutterBreadcrumbFilter.shared().detachOwner(owner)
+      breadcrumbOwner = nil
     }
     // The engine's UI is gone; there is nothing left of it to hide.
     BGSFlutterSecureRectangleStore.shared().dropOwner(owner)
@@ -276,6 +306,26 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
       sdk: facadeSdk, category: breadcrumb.category, level: breadcrumb.level,
       message: breadcrumb.message, type: breadcrumb.type, data: data)
     return (try unwrap(result) as? NSNumber)?.boolValue ?? false
+  }
+
+  func setBreadcrumbFilterEnabled(enabled: Bool) throws {
+    guard let owner = breadcrumbOwner else { return }
+    do {
+      try BGSFlutterBreadcrumbFilter.shared().setEnabled(enabled, forOwner: owner)
+    } catch {
+      throw PigeonError(
+        code: BGSFlutterFacadeOps.sdkError, message: error.localizedDescription, details: nil)
+    }
+  }
+
+  func answerBreadcrumbFilter(requestId: String, crumb: BreadcrumbFilterAnswerMessage?) throws -> Bool {
+    var value: BGSFlutterBreadcrumbValue?
+    if let crumb = crumb {
+      value = BGSFlutterBreadcrumbValue(
+        category: crumb.category, level: crumb.level, message: crumb.message, type: crumb.type,
+        data: crumb.data?.mapValues { $0 ?? NSNull() })
+    }
+    return BGSFlutterBreadcrumbFilter.shared().answerRequestId(requestId, crumb: value)
   }
 
   func relayNotification(

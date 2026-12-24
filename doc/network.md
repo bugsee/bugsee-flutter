@@ -177,11 +177,15 @@ and a binary body is counted and never copied:
      filter slot is the native one): a Dart filter that returns the event with `authorization` untouched still gets it
      redacted by the sanitizer, unless the app turned the option off.
 6. **Breadcrumbs see the event after the Dart filter and before the SDK's sanitizer.** With `captureBreadcrumbs` on, the SDK
-   records one `http` breadcrumb per `complete`/`error` with the URL. Measured on the same run: **Android records that URL
-   verbatim** (`?token=abc123` stays, by the SDK's design: "sanitization is the responsibility of the user's
-   `setBreadcrumbFilter`", `BreadcrumbNetworkRequest.java`; it is the same for traffic the SDK intercepts itself) while iOS
-   applies the query sanitizer to it (`?token=%3Credacted%3E`). A Dart filter runs first, so redacting the URL there
-   protects the breadcrumb on both platforms; `setBreadcrumbFilter` is not exposed by this plugin (a native breadcrumb filter set by the app still applies).
+   records one `http` breadcrumb per `complete`/`error` with the URL. Measured at Android 7.4.2: Android recorded that URL
+   verbatim (`?token=abc123` stayed) while iOS applied the query sanitizer (`?token=%3Credacted%3E`). Since Android 7.6.0 (read from
+   source, also 7.7.0: `BugseeCaptureDataProviderBreadcrumb.logBreadcrumbInternal` calls `sanitizeHttpUrl` before the filter) both SDKs apply the
+   default query sanitizer to the `url` of an `http` crumb, unless `capture.network.default-sanitizer` is off; not re-measured on a device. A Dart
+   network filter runs first, so redacting the URL there protects the breadcrumb on both platforms. For the breadcrumbs the SDK makes by other means, and the ones the app adds, set `Bugsee.setBreadcrumbFilter`
+   (a Dart, fail-closed filter: a throw or no answer drops the crumb, see `doc/api-surface.md`): it sees the crumb the SDK is about to record, so
+   it can redact what the default sanitizer does not cover (other keys, the message, custom rules, or the sanitizer turned off). The plugin installs the SDK's breadcrumb filter only while that Dart filter is set; a native filter
+   the app sets itself replaces it, and one set before it (on Android also the manifest `com.bugsee.filter.breadcrumb` one, for the process) is replaced by it and
+   does NOT come back on `setBreadcrumbFilter(null)` (the SDK has one slot, unreadable): reinstall it natively. Set the filter before `launch`; crumbs recorded earlier are unfiltered.
 7. The default sanitizer's rules are the SDK's and **differ per platform** (measured: the same `x-session: s1` request header
    was redacted on Android and kept on iOS; `authorization`, `set-cookie`, the `token` query parameter and JSON `token` /
    `password` values were redacted on both). Redact in the Dart filter what must be hidden on both.

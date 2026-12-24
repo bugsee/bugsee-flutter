@@ -470,6 +470,13 @@ final class BugseeRuntime {
   );
 
   Future<bool> addBreadcrumb(BugseeBreadcrumb crumb) async {
+    final message = crumb.message;
+    if (message == null) {
+      throw const BugseeArgumentException(
+        'message',
+        'addBreadcrumb: a breadcrumb needs a message',
+      );
+    }
     final data = crumb.data == null
         ? null
         : copyEventParams(crumb.data!, path: 'data');
@@ -480,7 +487,7 @@ final class BugseeRuntime {
         BreadcrumbMessage(
           category: crumb.category,
           level: crumb.level.name,
-          message: crumb.message,
+          message: message,
           type: crumb.type,
           data: data,
         ),
@@ -733,6 +740,21 @@ final class BugseeRuntime {
       throw mapFacadeError('setReportHandler', e);
     }
     _reportHandler = active;
+  }
+
+  /// Sets (or, with `null`, clears) the breadcrumb filter; completes when native has installed
+  /// (or removed) the SDK's filter.
+  Future<void> setBreadcrumbFilter(BugseeBreadcrumbFilter? filter) async {
+    if (_platform() == null) {
+      // No SDK here, so no breadcrumb will ever be asked about.
+      return;
+    }
+    await ensureStarted();
+    try {
+      await bridge.setBreadcrumbFilter(filter);
+    } on PlatformException catch (e) {
+      throw mapFacadeError('setBreadcrumbFilter', e);
+    }
   }
 
   Stream<LifecycleEvent> get lifecycleEvents => bridge.lifecycleEvents;

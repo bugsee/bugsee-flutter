@@ -314,7 +314,7 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
       try BGSFlutterBreadcrumbFilter.shared().setEnabled(enabled, forOwner: owner)
     } catch {
       throw PigeonError(
-        code: "sdk-error", message: error.localizedDescription, details: nil)
+        code: BGSFlutterFacadeOps.sdkError, message: error.localizedDescription, details: nil)
     }
   }
 

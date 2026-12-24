@@ -1054,8 +1054,8 @@ struct BreadcrumbFilterRequestMessage: Hashable, CustomStringConvertible {
   var requestId: String
   var category: String
   var level: String
-  /// Null when the SDK made the crumb without a message (its own `http`, navigation and gesture
-  /// crumbs have none).
+  /// Null on Android when the SDK made the crumb without a message (its own `http`, navigation and
+  /// gesture crumbs have none); iOS sends an empty string there (the SDK sets `message ?: @""`).
   var message: String? = nil
   var type: String
   var data: [String: Any?]? = nil

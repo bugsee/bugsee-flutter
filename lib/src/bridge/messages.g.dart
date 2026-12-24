@@ -1124,8 +1124,8 @@ class BreadcrumbFilterRequestMessage {
 
   String level;
 
-  /// Null when the SDK made the crumb without a message (its own `http`, navigation and gesture
-  /// crumbs have none).
+  /// Null on Android when the SDK made the crumb without a message (its own `http`, navigation and
+  /// gesture crumbs have none); iOS sends an empty string there (the SDK sets `message ?: @""`).
   String? message;
 
   String type;

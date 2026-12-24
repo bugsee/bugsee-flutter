@@ -251,7 +251,9 @@ abstract final class Bugsee {
 
   /// Sets the filter every breadcrumb passes before it is recorded; `null` removes it. A later call
   /// replaces it. Use it to redact: the breadcrumbs the SDK makes itself (with `captureBreadcrumbs`
-  /// on, Android's `http` ones keep the URL's query string: see `doc/network.md`) and the ones
+  /// on; since 7.6.0 both SDKs already apply the default query sanitizer to an `http` crumb's `url`, so use this
+  /// for what it does not cover: other keys, the message, your own rules, or the sanitizer turned off, see
+  /// `doc/network.md`) and the ones
   /// [addBreadcrumb] adds. The filter returns the breadcrumb (as a new [BugseeBreadcrumb] if edited)
   /// or `null` to drop it, and may be async.
   ///

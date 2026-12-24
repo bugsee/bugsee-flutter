@@ -128,7 +128,7 @@ never tags or publishes. The one-time setup (step 0) is by hand on pub.dev and G
    the private SDK checkouts) and `dart scripts/generate_options.dart`; commit the diff (see `.github/CI.md`, "Option registry"). Re-run the device harness.
 3. **Version.** Set the same version in `pubspec.yaml`, `packages/bugsee_flutter_feedback/pubspec.yaml` (and its `bugsee_flutter` lower bound),
    `lib/src/wrapper_identity.dart`, `ios/bugsee_flutter/Sources/bugsee_flutter_wrapper/BGSFlutterWrapper.m`, and the feedback package's
-   `feedback_version.dart` (Android's wrapper version is generated from `pubspec.yaml` into `BuildConfig`); add the `## <version>` entry at the top of both `CHANGELOG.md` files (the tests require it to be the pubspec version).
+   `feedback_version.dart` (Android's wrapper version is generated from `pubspec.yaml` into `BuildConfig`); add the `## <version>` entry at the top of both `CHANGELOG.md` files (the tests require it to be the pubspec version); move any "Next release (not yet versioned)" section of `CHANGELOG.md` under the new `## <version>` heading.
 4. **Verify on real hardware** at least one Android and one iOS device (the harness: `doc/verification.md`; iOS recovery and exception bundles
    need a device), then update `doc/verification.md`.
 5. **CI green** on the release commit: `format`, codegen checks, `analyze + test` and `ios build + XCTest` (a push to `main`) on the floor and stable legs, `build apk`, `pub publish dry-run`, `pana` (the pub.dev score: `scripts/pana_check.sh .`; every section full, the dependencies section may lose 10), `ci-ok`.

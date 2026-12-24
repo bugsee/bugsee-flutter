@@ -42,7 +42,8 @@ final class BugseeBreadcrumb {
   final String category;
 
   /// The text. `null` on a crumb the SDK made without one (its own `http`, navigation and gesture
-  /// crumbs carry their values in [data]): the filter sees it as `null` and may keep it `null`.
+  /// crumbs carry their values in [data]): on Android the filter sees `null`, on iOS an empty string (the
+  /// SDK sets `message ?: @""`); do not rely on `message == null` to spot an SDK crumb. It may keep it as is.
   /// [Bugsee.addBreadcrumb] needs one.
   final String? message;
   final BreadcrumbLevel level;
@@ -58,8 +59,9 @@ final class BugseeBreadcrumb {
 /// recorded, and returns it (possibly edited, as a new [BugseeBreadcrumb]) to keep it, or `null` to
 /// drop it. May be asynchronous.
 ///
-/// It sees the breadcrumbs the SDK makes itself (Android's `http` ones keep the URL's query string)
-/// and the ones [Bugsee.addBreadcrumb] adds. **It fails closed**: a filter that throws, returns
+/// It sees the breadcrumbs the SDK makes itself (since 7.6.0 both SDKs already run the default query
+/// sanitizer on an `http` crumb's `url`, unless `captureNetworkUseDefaultSanitizer` is off; use the
+/// filter for what that does not cover) and the ones [Bugsee.addBreadcrumb] adds. **It fails closed**: a filter that throws, returns
 /// anything but a valid [BugseeBreadcrumb] or `null`, or has not answered within
 /// 8 seconds drops the breadcrumb; the original is never recorded after a
 /// failure. Keep it quick and do not call [Bugsee.addBreadcrumb] from it (that breadcrumb would be

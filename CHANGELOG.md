@@ -5,16 +5,16 @@ The second beta (a prerelease). Moves to the Bugsee Android SDK 7.7.0, the iOS S
 
 ### Next release (not yet versioned)
 
-This is NOT part of 10.0.0-beta.2 (already published): it moves under the next version's heading at the version bump (PLAN.md release checklist).
+This is NOT part of 10.0.0-beta.2 (already published): it moves under the next version's heading at the version bump (PLAN.md release checklist, step 3).
 
 * **`Bugsee.setBreadcrumbFilter`** (`BugseeBreadcrumbFilter`): a Dart filter every breadcrumb passes before it is recorded, to redact the
-  breadcrumbs the SDK makes itself (Android's `http` ones keep the URL's query, `doc/network.md` Privacy 6) and the ones `Bugsee.addBreadcrumb` adds.
+  breadcrumbs the SDK makes itself (since 7.6.0 both SDKs already sanitize an `http` crumb's `url` query unless `captureNetworkUseDefaultSanitizer` is off; the filter covers the rest, `doc/network.md` Privacy 6) and the ones `Bugsee.addBreadcrumb` adds.
   It returns the breadcrumb (edited or not) or `null` to drop it, and may be async. **It fails closed**: a throw, an invalid return or no answer
   within 8 s drops the breadcrumb, never records the original. The plugin installs the SDK's own breadcrumb filter (`Bugsee.setBreadcrumbFilter`)
   only while a Dart filter is set (`setBreadcrumbFilter(null)` removes it), so an app that sets no Dart filter keeps that native slot. This reverses
   the earlier rule that the native filter slots stay the app's, for breadcrumbs only and only when the app opts in. Setting a Dart filter **replaces a native breadcrumb filter the app installed earlier** (on Android also the manifest
   `com.bugsee.filter.breadcrumb` one, for the process) and `null` leaves no breadcrumb filter: install the native one again. Set it before `Bugsee.launch`; crumbs recorded
-  earlier (Android auto-init) are unfiltered. Each dropped crumb costs Android one pooled entry for the session (SDK-side). Each breadcrumb is one round trip to Dart. `BugseeBreadcrumb.message` is nullable (the SDKs' own crumbs carry none: they reach the filter with the values in `data`); `Bugsee.addBreadcrumb` still needs a message.
+  earlier (Android auto-init) are unfiltered. Each dropped crumb costs Android one pooled entry for the session (SDK-side). Each breadcrumb is one round trip to Dart. `BugseeBreadcrumb.message` is nullable (the SDKs' own crumbs carry none: they reach the filter with the values in `data`; the message is `null` on Android and an empty string on iOS); `Bugsee.addBreadcrumb` still needs a message.
 
 ### Features
 

@@ -610,18 +610,24 @@ final class FacadeOps {
             final boolean includingBundles,
             @NonNull final Done done
     ) throws Failure {
+        final java.util.concurrent.atomic.AtomicBoolean answered =
+                new java.util.concurrent.atomic.AtomicBoolean();
         try {
             if (!sdk.isStopped()) {
                 throw new Failure(NOT_STOPPED, "the SDK is not stopped; nothing was deleted");
             }
-            final java.util.concurrent.atomic.AtomicBoolean answered =
-                    new java.util.concurrent.atomic.AtomicBoolean();
             sdk.deleteCollectedData(includingIntermediate, includingBundles, result -> {
                 if (answered.compareAndSet(false, true)) {
                     done.accept(Boolean.TRUE.equals(result));
                 }
             });
         } catch (final RuntimeException e) {
+            // The SDK may have answered before it threw: that answer stands, a second reply would
+            // be an IllegalStateException on the main thread. Otherwise claim the answer here, so a
+            // later SDK callback is dropped.
+            if (!answered.compareAndSet(false, true)) {
+                return;
+            }
             throw sdkError("deleteCollectedData", e);
         }
     }

@@ -178,6 +178,7 @@ public class FacadeOpsTest {
         boolean stopped = true;
         boolean[] lastDeleteFlags;
         FacadeOps.Done pendingDone;
+        boolean answerThenThrow;
 
         @Override
         public boolean isStopped() {
@@ -191,6 +192,10 @@ public class FacadeOpsTest {
             record("deleteCollectedData");
             lastDeleteFlags = new boolean[] {includingIntermediate, includingBundles};
             pendingDone = done;
+            if (answerThenThrow) {
+                done.accept(true);
+                throw new IllegalStateException("boom");
+            }
         }
 
         @Override
@@ -646,6 +651,17 @@ public class FacadeOpsTest {
         FacadeOps.deleteCollectedData(sdk, false, true, answers::add);
         sdk.pendingDone.accept(null);
         assertEquals(Arrays.asList(true, false), answers);
+    }
+
+    @Test
+    public void deleteCollectedDataThatAnswersThenThrowsAnswersOnce() throws Exception {
+        final FakeSdk sdk = new FakeSdk();
+        sdk.answerThenThrow = true;
+        final List<Boolean> answers = new ArrayList<>();
+        FacadeOps.deleteCollectedData(sdk, false, false, answers::add); // no failure: already answered
+        assertEquals(Arrays.asList(true), answers);
+        sdk.pendingDone.accept(false);
+        assertEquals(Arrays.asList(true), answers);
     }
 
     @Test

@@ -103,7 +103,9 @@ abstract final class Bugsee {
   ///
   /// iOS documents that crashes not yet reported are kept (the next launch can still report them),
   /// and so are the baselines its anomaly detection has learned; Android's documentation names
-  /// neither. Reports already uploaded are not touched on either platform.
+  /// neither. Reports already uploaded are not touched on either platform. (iOS also has a
+  /// full-wipe overload that deletes those crashes and baselines and cancels in-flight uploads;
+  /// Android has no counterpart, so this plugin does not call it.)
   ///
   /// Completes with the SDK's result once it has finished: `true` when the data was deleted,
   /// `false` when the SDK could not (or refused, in the narrow case a launch began after the

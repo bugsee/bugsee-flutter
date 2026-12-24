@@ -3,7 +3,8 @@
 //   cd example && flutter test integration_test/launching_blackout_test.dart -d <device>
 //
 // On iOS add the stand-in endpoint (python3 support/mock_api.py 8196 &), or the SDK refuses the
-// placeholder token and stops itself mid-test:
+// placeholder token and stops itself mid-test (on Android use http://10.0.2.2:8196):
+//   ISSUE_OK=1 UPLOAD_STATUS=503 python3 support/mock_api.py 8196 /tmp/mock.log
 //   --dart-define=BUGSEE_ENDPOINT=http://localhost:8196
 //
 // Two SDK behaviours other wrappers work around (issue #85), measured at the pins, on Android
@@ -12,8 +13,9 @@
 //  1. Calls made while the SDK status is `launching` (bugsee-cocoa#227: an early iOS 7.0 beta
 //     dropped them). Facade calls are issued the moment `getStatus` answers `launching`; what
 //     the SDK keeps is read back where it CAN be read (attributes, the breadcrumb answer). Events,
-//     traces and log lines have no read-back, so the test shows they complete without error and
-//     leaves the SDK's behaviour to the source references in doc/api-surface.md.
+//     traces, log lines and breadcrumbs are read from an uploaded report bundle (needs the
+//     stand-in endpoint, support/mock_api.py with ISSUE_OK=1 UPLOAD_STATUS=503): every batch
+//     carries its own id, so the batch that ran inside the window is told from the others.
 //  2. Blackout across `stop`: `startBlackout`, `Bugsee.stop`, launch again, and what `isBlackout`
 //     and the `BlackoutStarted` / `BlackoutEnded` lifecycle events say. (A stop the SDK does by
 //     itself, iOS after a refused placeholder token, is not this: see doc/verification.md.)
@@ -23,11 +25,17 @@
 // com.bugsee.bugseeFlutterExample` before running it after facade_test (pending reports make the
 // SDK stop a later launch of the same install).
 
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:bugsee_flutter/bugsee_flutter.dart';
 import 'package:bugsee_flutter_example/main.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+
+import 'support/bundle_reader.dart';
 
 void say(String line) => debugPrint('integration: $line');
 
@@ -39,6 +47,61 @@ Future<void> _stopAndWait() async {
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
   expect(await Bugsee.getStatus(), BugseeStatus.stopped);
+}
+
+/// The text of every entry of the bundle (on disk, or the stand-in API's) for the report [summary], or
+/// `null` when none arrived in time.
+Future<Map<String, String>?> _bundleTexts(String summary) async {
+  final client = HttpClient();
+  try {
+    final deadline = DateTime.now().add(const Duration(seconds: 40));
+    while (DateTime.now().isBefore(deadline)) {
+      // Android keeps the bundle on disk (a refused upload); iOS hands it to the system, so the
+      // stand-in API's copy is read.
+      try {
+        for (final f in bundles(Directory.systemTemp.parent)) {
+          final zip = readZip(f.readAsBytesSync());
+          final request = zip['request.json'];
+          if (request != null &&
+              (jsonDecode(utf8.decode(request)) as Map)['summary'] == summary) {
+            return {
+              for (final e in zip.entries)
+                e.key: utf8.decode(e.value, allowMalformed: true),
+            };
+          }
+        }
+      } on Object {
+        // Still being written, or not a bundle: try again.
+      }
+      try {
+        final list = await client.getUrl(Uri.parse('$endpoint/__bundles'));
+        final body = await utf8.decodeStream(await list.close());
+        for (final b in jsonDecode(body) as List) {
+          final request = (b as Map)['request'];
+          if (request is Map && request['summary'] == summary) {
+            final plain = await client.getUrl(
+              Uri.parse('$endpoint/__plain?file=${b['file']}'),
+            );
+            final response = await plain.close();
+            final bytes = await response.fold<BytesBuilder>(
+              BytesBuilder(),
+              (a, c) => a..add(c),
+            );
+            return {
+              for (final e in readZip(bytes.takeBytes()).entries)
+                e.key: utf8.decode(e.value, allowMalformed: true),
+            };
+          }
+        }
+      } on Object catch (e) {
+        say('launching: the stand-in API did not answer: $e');
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    return null;
+  } finally {
+    client.close(force: true);
+  }
 }
 
 void main() {
@@ -60,6 +123,9 @@ void main() {
     late Future<LaunchResult> launch;
     final seen = <String>[];
     var sawLaunching = false;
+    // The id of the batch that ran entirely inside the window, and every id sent.
+    String? windowId;
+    final sent = <String>[];
     for (var attempt = 1; attempt <= 8 && !sawLaunching; attempt++) {
       if (attempt > 1) {
         await launch;
@@ -70,17 +136,16 @@ void main() {
       final deadline = DateTime.now().add(const Duration(seconds: 30));
       while (DateTime.now().isBefore(deadline)) {
         batches++;
+        final id = 'wl-$attempt-$batches';
+        sent.add(id);
         final before = Bugsee.getStatus();
         final calls =
             <String, Future<Object?>>{
-              'event': Bugsee.event('while-launching', {'a': 1}),
-              'trace': Bugsee.trace('while-launching', 1),
-              'log': Bugsee.log('while launching'),
+              'event': Bugsee.event('while-launching-$id', {'a': 1}),
+              'trace': Bugsee.trace('while-launching-$id', 1),
+              'log': Bugsee.log('while launching $id'),
               'addBreadcrumb': Bugsee.addBreadcrumb(
-                const BugseeBreadcrumb(
-                  category: 'c',
-                  message: 'while launching',
-                ),
+                BugseeBreadcrumb(category: 'c', message: 'while launching $id'),
               ),
               'setAttribute': Bugsee.setAttribute('while.launching', 'kept'),
               'getAttribute': Bugsee.getAttribute('while.launching'),
@@ -97,6 +162,8 @@ void main() {
         if (from == BugseeStatus.launched) break;
         if (from == BugseeStatus.launching && to == BugseeStatus.launching) {
           sawLaunching = true;
+          windowId = id;
+          say('launching: window batch id=$id');
           for (final e in results.entries) {
             seen.add('${e.key} (launching) -> ${e.value}');
             say('launching: ${seen.last}');
@@ -118,6 +185,11 @@ void main() {
         );
       }
     }
+    expect(
+      sawLaunching,
+      isTrue,
+      reason: 'the launching window was not caught in 8 launches; nothing was measured',
+    );
     final result = await launch;
     say('launching: launch -> $result (sawLaunching=$sawLaunching)');
     expect(await Bugsee.getStatus(), BugseeStatus.launched);
@@ -129,6 +201,42 @@ void main() {
     expect(crumb, isTrue);
     expect(await Bugsee.getAttribute('while.launching'), 'kept');
     say('launching: platform=${android ? 'android' : 'ios'}');
+
+    // What the SDK KEPT of the window batch, read from an uploaded bundle (bugsee-cocoa#227).
+    if (endpoint.isEmpty) {
+      say(
+        'launching: no BUGSEE_ENDPOINT, the bundle was not read (not measured)',
+      );
+    } else {
+      final summary =
+          'launching-blackout ${DateTime.now().microsecondsSinceEpoch}';
+      await Bugsee.upload(summary, 'calls made while launching');
+      final texts = await _bundleTexts(summary);
+      expect(
+        texts,
+        isNotNull,
+        reason: 'no bundle for "$summary" reached the stand-in API',
+      );
+      say('launching: bundle entries=${texts!.keys.toList()}');
+      final inWindow = windowId!;
+      for (final id in sent) {
+        final where = [
+          for (final e in texts.entries)
+            if (e.value.contains(id)) e.key,
+        ];
+        say(
+          'launching: batch $id${id == inWindow ? ' (IN THE WINDOW)' : ''} '
+          'found in ${where.isEmpty ? 'nothing' : where}',
+        );
+      }
+      for (final kind in const [
+        'while-launching-', // event and trace names
+        'while launching ', // log line and breadcrumb message
+      ]) {
+        final kept = texts.values.any((t) => t.contains('$kind$inWindow'));
+        say('launching: window batch "$kind<id>" in the bundle: $kept');
+      }
+    }
 
     await Bugsee.clearAllAttributes();
     await _stopAndWait();

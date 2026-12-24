@@ -136,6 +136,7 @@ harness was run again on a new simulator (iPhone 17, iOS 26.5, Xcode 27.1) with 
 | 9 | Report screenshot by render mode | PASS at Android 7.5.0: content and the secure box redacted in BOTH modes, screenshot and video (at 7.4.2: KNOWN-GAP, all black in the default SurfaceView mode) | not applicable (the iOS screenshot has content, scenario 7) |
 | 10 | Crash and error matrix: native signals, Java, Dart routes | PASS on a physical phone at Android 7.5.1: see section 10 | not run (no iOS device harness yet) |
 | 11 | End-to-end symbolication, real backend | UPLOADED, crashed on the phone, read back (apidev, by hand through the staging MCP): everything symbolicated, Java, native and Dart | UPLOADED, crashed on an iPhone XS, read back (apidev, by hand): native frames symbolicated, **Dart exceptions raw** (backend symbol-record collision, fixes in review: bugsee-appserver#280, bugsee-background-worker#182); not re-measured after the fixes |
+| 12 | Calls while `launching`, blackout across stop (issue #85) | PASS on API 33 (`Pixel_7_Pro`): events, logs and breadcrumbs kept, traces absent from the bundle; `stop` ends a blackout | PASS on 27.3: calls kept (#227 does not reproduce); `stop` ends a blackout; an SDK-made stop leaves it set |
 
 ## Scenarios
 
@@ -511,19 +512,25 @@ simulator (iPhone 17 Pro); a fresh install per iOS run (`xcrun simctl uninstall`
 
 1. **Calls while `launching`** (bugsee-cocoa#227, an early 7.0 beta dropped them; React Native holds them in `BGSRNLaunchHold`).
    The window is a few milliseconds on a simulator, so the test sends batches of calls back to back between two `getStatus` and keeps
-   the batch whose both statuses say `launching` (up to 8 launches). Result on BOTH platforms: `event`, `trace`, `log`,
-   `setAttribute` and `getAttribute` returned without error, `addBreadcrumb` answered `true`, the attribute read back `kept`.
-   **None of this shows what the SDK did with the calls.** The attribute store is persisted and not gated on the status (earlier calls
-   made while `stopped` also read back `kept`), and the breadcrumb `true` is the wrapper's own gate (`BGSFlutterFacadeOps.m`), not an SDK
-   answer. `event`, `trace`, `log` and the breadcrumb have no read-back. So whether the #227 drop reproduces at the pins is **NOT
-   measured**; the iOS source (`Bugsee.m:1630-1641`) is the only evidence. **No hold or queue was added** (the wrapper queues and gates
-   nothing). To measure it: run against `support/mock_api.py`, `Bugsee.upload` once launched, and look for the "while launching" line,
-   event, trace and breadcrumb in the uploaded bundle. The row is in `doc/api-surface.md`. The window was seen on every run (the first or
-   second launch on iOS, the first on Android).
-Commands of the recorded runs: Android `flutter test integration_test/launching_blackout_test.dart -d <emulator>`; iOS the same
-with `--dart-define=BUGSEE_ENDPOINT=http://localhost:8196` and `support/mock_api.py 8196` running (inferred from the asserts passing: without
-the stand-in the SDK stops itself and the test fails by design); `blackout_selfstop_test.dart` on iOS with the placeholder token and no
-`BUGSEE_ENDPOINT`.
+   the batch whose both statuses say `launching` (up to 8 launches; the test FAILS if none is caught, so a green run measured something).
+   Each batch has its own id (`wl-<attempt>-<batch>`) in the event and trace names, the log line and the breadcrumb message. Result on
+   BOTH platforms: `event`, `trace`, `log`, `setAttribute` and `getAttribute` returned without error, `addBreadcrumb` answered `true`, the
+   attribute read back `kept` (these two answers do not show what the SDK did: the attribute store is persisted and not gated, the
+   breadcrumb `true` is the wrapper's own gate). What the SDK KEPT is read from the uploaded bundle (`Bugsee.upload` once launched, then
+   the bundle's entries searched for each id):
+   * **iOS 7.2.0: the #227 drop does NOT reproduce.** The in-window batch (`wl-1-3`) is in the bundle's `events.user.json`,
+     `traces.user.json`, `log.json` and `breadcrumbs.json`; the earlier batches (sent while stopped) are in nothing (dropped, as documented).
+   * **Android 7.7.0: events, log lines and breadcrumbs are kept; the trace is not in the bundle** (no `traces.user` entry for any batch).
+     The in-window batch (`wl-1-2`) and the batch before it (`wl-1-1`, whose status was not recorded: a batch is kept when it ran
+     entirely `launching`, and the status of the first can be `launching` on one side only) are both in `events.user.json`, `log.json` and
+     `breadcrumbs.json`. Why the trace is absent was not investigated (not measured whether a trace is kept after launch either).
+   **No hold or queue was added** (the wrapper queues and gates nothing). The row is in `doc/api-surface.md`. The window was seen on
+   every run (the first or third batch of the first launch).
+   Commands of the recorded runs (2026-12-24): `python3 support/mock_api.py 8196 <log>` with `ISSUE_OK=1 UPLOAD_STATUS=503 DUMP_DIR=<dir>`
+   from `example/integration_test`, then in `example`: iOS, a fresh install on an iPhone 17 Pro simulator (iOS 27.3):
+   `flutter test integration_test/launching_blackout_test.dart -d <udid> --dart-define=BUGSEE_ENDPOINT=http://localhost:8196`; Android,
+   a `Pixel_7_Pro` emulator (API 33, fresh install): the same with `-d emulator-<port>` and `BUGSEE_ENDPOINT=http://10.0.2.2:8196`
+   (the bundle is read from the app's disk there). `blackout_selfstop_test.dart` on iOS with the placeholder token and no `BUGSEE_ENDPOINT`.
 
 2. **Blackout across `stop`**. `startBlackout` while launched, `Bugsee.stop`, launch again: on both platforms the events are
    `BlackoutStarted, Stopping, BlackoutEnded, Stopped` (asserted: `BlackoutEnded` before `Stopped`, no `BlackoutStarted` in the second
@@ -569,6 +576,9 @@ For follow-up (SDK or environment, not fixed here):
 * A debug build's SDK upload to a cleartext `http://10.0.2.2:<port>` endpoint fails before a request leaves
   (`ReportUploadFailedWithFutureRetry`, the bundle stays on the device); the release build's upload reached the mock, which refused it with 503, and the
   SDK dropped its copy. The harness reads both places.
+* **iOS keeps a blackout set across an SDK-made stop** (section 12: the placeholder token is refused after launch, events `BlackoutStarted, Stopping, Stopped`,
+  `isBlackout` stays `true`); an app-made stop ends it on both platforms. No wrapper change (decision in section 12).
+* **Android 7.7.0: a trace made while the SDK is launching, or after, is not in the uploaded bundle** (section 12; no `traces.user` entry). Not investigated.
 * `adb root` works on the `google_apis` emulator image and not on Play Store images: release builds can only be inspected on the former.
 * Status after a hot restart: the new isolate's synchronous `Bugsee.status` is `launched` two seconds after its `main()` (printed as
   `status-sync`), because the plugin replays the latest status when the isolate attaches; the app's own `lifecycleEvents`/`statusChanges`
@@ -588,6 +598,7 @@ For follow-up (SDK or environment, not fixed here):
 * Server-side processing: the mock API stands in for the backend in scenarios 1 to 10. Scenario 11 (2026-11-23/24) ran against apidev and read the result back:
   Android (including Dart 3.14 stacks) and iOS native crashes are symbolicated, iOS Dart exceptions stayed raw because of the backend collision described there (fixes in review).
   The default (production) endpoint was not used: the given tokens exist on apidev only.
+* Section 12: whether a launch with a valid token starts blacked out after an iOS SDK-made stop (inference only), and why Android's bundle has no user traces.
 * Dart `Isolate` errors and `reportAsCrash: true` in a release build.
 
 ## Extending it

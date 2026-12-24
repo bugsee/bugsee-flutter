@@ -32,7 +32,7 @@ enum BreadcrumbLevel {
 final class BugseeBreadcrumb {
   const BugseeBreadcrumb({
     required this.category,
-    required this.message,
+    this.message,
     this.level = BreadcrumbLevel.info,
     this.type = 'default',
     this.data,
@@ -41,7 +41,10 @@ final class BugseeBreadcrumb {
   /// A short grouping, e.g. `navigation`, `ui`, `http`.
   final String category;
 
-  final String message;
+  /// The text. `null` on a crumb the SDK made without one (its own `http`, navigation and gesture
+  /// crumbs carry their values in [data]): the filter sees it as `null` and may keep it `null`.
+  /// [Bugsee.addBreadcrumb] needs one.
+  final String? message;
   final BreadcrumbLevel level;
 
   /// The kind of entry, e.g. `default`, `user`, `navigation`, `error`.

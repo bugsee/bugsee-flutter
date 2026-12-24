@@ -12,19 +12,19 @@ FOUNDATION_EXPORT const NSUInteger BGSFlutterBreadcrumbFilterMaxPending;
 /// Nesting of a crumb's data that is still copied; deeper (or cyclic) data drops the crumb.
 FOUNDATION_EXPORT const NSUInteger BGSFlutterBreadcrumbFilterMaxDepth;
 
-/// The wire name of an iOS `BugseeLogLevel` (error 1, warning 2, info 3, debug 4), or nil.
+/// The wire name of an iOS `BugseeLogLevel` (error 1, warning 2, info 3, debug 4; verbose 5 is named `debug`), or nil.
 FOUNDATION_EXPORT NSString *_Nullable BGSFlutterBreadcrumbLevelName(NSInteger level);
 
 /// A crumb as it crosses to and from Dart.
 @interface BGSFlutterBreadcrumbValue : NSObject
 @property(nonatomic, copy, readonly) NSString *category;
 @property(nonatomic, copy, readonly) NSString *level;
-@property(nonatomic, copy, readonly) NSString *message;
+@property(nonatomic, copy, readonly, nullable) NSString *message;
 @property(nonatomic, copy, readonly) NSString *type;
 @property(nonatomic, copy, readonly, nullable) NSDictionary<NSString *, id> *data;
 - (instancetype)initWithCategory:(NSString *)category
                            level:(NSString *)level
-                         message:(NSString *)message
+                         message:(nullable NSString *)message
                             type:(NSString *)type
                             data:(nullable NSDictionary<NSString *, id> *)data;
 @end

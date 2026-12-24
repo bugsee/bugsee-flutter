@@ -1113,7 +1113,7 @@ class BreadcrumbFilterRequestMessage {
     required this.requestId,
     required this.category,
     required this.level,
-    required this.message,
+    this.message,
     required this.type,
     this.data,
   });
@@ -1124,7 +1124,9 @@ class BreadcrumbFilterRequestMessage {
 
   String level;
 
-  String message;
+  /// Null when the SDK made the crumb without a message (its own `http`, navigation and gesture
+  /// crumbs have none).
+  String? message;
 
   String type;
 
@@ -1144,7 +1146,7 @@ class BreadcrumbFilterRequestMessage {
       requestId: result[0]! as String,
       category: result[1]! as String,
       level: result[2]! as String,
-      message: result[3]! as String,
+      message: result[3] as String?,
       type: result[4]! as String,
       data: (result[5] as Map<Object?, Object?>?)?.cast<String, Object?>(),
     );
@@ -1175,6 +1177,73 @@ class BreadcrumbFilterRequestMessage {
   @override
   String toString() {
     return 'BreadcrumbFilterRequestMessage(requestId: $requestId, category: $category, level: $level, message: $message, type: $type, data: $data)';
+  }
+}
+
+/// Dart's answer for one breadcrumb: like [BreadcrumbMessage], but [message] may be null (a crumb
+/// the SDK made without one stays without one).
+class BreadcrumbFilterAnswerMessage {
+  BreadcrumbFilterAnswerMessage({
+    required this.category,
+    required this.level,
+    this.message,
+    required this.type,
+    this.data,
+  });
+
+  String category;
+
+  String level;
+
+  String? message;
+
+  String type;
+
+  Map<String, Object?>? data;
+
+  List<Object?> _toList() {
+    return <Object?>[category, level, message, type, data];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static BreadcrumbFilterAnswerMessage decode(Object result) {
+    result as List<Object?>;
+    return BreadcrumbFilterAnswerMessage(
+      category: result[0]! as String,
+      level: result[1]! as String,
+      message: result[2] as String?,
+      type: result[3]! as String,
+      data: (result[4] as Map<Object?, Object?>?)?.cast<String, Object?>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! BreadcrumbFilterAnswerMessage ||
+        other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(category, other.category) &&
+        _deepEquals(level, other.level) &&
+        _deepEquals(message, other.message) &&
+        _deepEquals(type, other.type) &&
+        _deepEquals(data, other.data);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'BreadcrumbFilterAnswerMessage(category: $category, level: $level, message: $message, type: $type, data: $data)';
   }
 }
 
@@ -1461,11 +1530,14 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is BreadcrumbFilterRequestMessage) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is LogLineMessage) {
+    } else if (value is BreadcrumbFilterAnswerMessage) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is NetworkEventMessage) {
+    } else if (value is LogLineMessage) {
       buffer.putUint8(144);
+      writeValue(buffer, value.encode());
+    } else if (value is NetworkEventMessage) {
+      buffer.putUint8(145);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -1504,8 +1576,10 @@ class _PigeonCodec extends StandardMessageCodec {
       case 142:
         return BreadcrumbFilterRequestMessage.decode(readValue(buffer)!);
       case 143:
-        return LogLineMessage.decode(readValue(buffer)!);
+        return BreadcrumbFilterAnswerMessage.decode(readValue(buffer)!);
       case 144:
+        return LogLineMessage.decode(readValue(buffer)!);
+      case 145:
         return NetworkEventMessage.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -2670,7 +2744,7 @@ class BugseeBridgeHostApi {
   /// Returns whether the answer was still wanted.
   Future<bool> answerBreadcrumbFilter(
     String requestId,
-    BreadcrumbMessage? crumb,
+    BreadcrumbFilterAnswerMessage? crumb,
   ) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.answerBreadcrumbFilter$pigeonVar_messageChannelSuffix';

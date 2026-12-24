@@ -318,7 +318,7 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
     }
   }
 
-  func answerBreadcrumbFilter(requestId: String, crumb: BreadcrumbMessage?) throws -> Bool {
+  func answerBreadcrumbFilter(requestId: String, crumb: BreadcrumbFilterAnswerMessage?) throws -> Bool {
     var value: BGSFlutterBreadcrumbValue?
     if let crumb = crumb {
       value = BGSFlutterBreadcrumbValue(

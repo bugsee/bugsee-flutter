@@ -334,10 +334,39 @@ public class BreadcrumbFilterPipelineTest {
 
         recorder = new Recorder();
         crumb = new FakeCrumb();
-        crumb.message = null;
+        crumb.category = null;
         pipeline.ask(crumb, recorder);
         assertEquals(Collections.singletonList(null), recorder.calls);
         assertTrue(posted.isEmpty());
+    }
+
+    /** Shaped like the SDK's BreadcrumbNetworkRequest (v7.7.0): no message, the URL in data. */
+    @Test
+    public void anSdkMadeCrumbWithoutAMessageReachesDartAndARedactedUrlSticks() {
+        pipeline.setEnabled(owner, true);
+        final FakeCrumb original = new FakeCrumb();
+        original.type = "http";
+        original.message = null;
+        original.data = new LinkedHashMap<>();
+        original.data.put("url", "https://x.test/?token=abc");
+        original.data.put("method", "GET");
+        original.data.put("mechanism", "okhttp");
+        original.data.put("body_size", 12);
+        final Recorder recorder = new Recorder();
+        pipeline.ask(original, recorder);
+        runPosted();
+        assertEquals(1, delivered.size());
+        assertNull(delivered.get(0).crumb.message);
+        assertEquals("https://x.test/?token=abc", delivered.get(0).crumb.data.get("url"));
+
+        final Map<String, Object> redacted = new LinkedHashMap<>(delivered.get(0).crumb.data);
+        redacted.put("url", "https://x.test/");
+        assertTrue(pipeline.answer(delivered.get(0).id, new BreadcrumbFilterPipeline.Crumb(
+                "http", "info", null, "http", redacted)));
+        assertEquals(1, recorder.calls.size());
+        assertSame(original, recorder.calls.get(0));
+        assertNull(original.message);
+        assertEquals("https://x.test/", original.data.get("url"));
     }
 
     @Test

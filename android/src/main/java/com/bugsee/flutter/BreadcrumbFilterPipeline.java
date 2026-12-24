@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
@@ -68,14 +69,15 @@ final class BreadcrumbFilterPipeline {
     static final class Crumb {
         @NonNull final String category;
         @NonNull final String level;
-        @NonNull final String message;
+        /** Null on a crumb the SDK made without a message (its own http, UI and system crumbs). */
+        @Nullable final String message;
         @NonNull final String type;
         @Nullable final Map<String, Object> data;
 
         Crumb(
                 @NonNull final String category,
                 @NonNull final String level,
-                @NonNull final String message,
+                @Nullable final String message,
                 @NonNull final String type,
                 @Nullable final Map<String, Object> data
         ) {
@@ -399,7 +401,7 @@ final class BreadcrumbFilterPipeline {
         final String level = levelName(crumb.getLevel());
         final String message = crumb.getMessage();
         final String type = crumb.getType();
-        if (category == null || level == null || message == null || type == null) {
+        if (category == null || level == null || type == null) {
             return null;
         }
         Map<String, Object> data = null;
@@ -494,7 +496,7 @@ final class BreadcrumbFilterPipeline {
         target.setData(data);
         if (!answer.category.equals(target.getCategory())
                 || level != target.getLevel()
-                || !answer.message.equals(target.getMessage())
+                || !Objects.equals(answer.message, target.getMessage())
                 || !answer.type.equals(target.getType())) {
             return false;
         }

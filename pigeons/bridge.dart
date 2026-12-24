@@ -363,15 +363,36 @@ class BreadcrumbFilterRequestMessage {
     required this.requestId,
     required this.category,
     required this.level,
-    required this.message,
     required this.type,
+    this.message,
     this.data,
   });
 
   String requestId;
   String category;
   String level;
-  String message;
+
+  /// Null when the SDK made the crumb without a message (its own `http`, navigation and gesture
+  /// crumbs have none).
+  String? message;
+  String type;
+  Map<String, Object?>? data;
+}
+
+/// Dart's answer for one breadcrumb: like [BreadcrumbMessage], but [message] may be null (a crumb
+/// the SDK made without one stays without one).
+class BreadcrumbFilterAnswerMessage {
+  BreadcrumbFilterAnswerMessage({
+    required this.category,
+    required this.level,
+    required this.type,
+    this.message,
+    this.data,
+  });
+
+  String category;
+  String level;
+  String? message;
   String type;
   Map<String, Object?>? data;
 }
@@ -745,7 +766,10 @@ abstract class BugseeBridgeHostApi {
   /// Dart's answer to one [BreadcrumbFilterRequestMessage]: the crumb to record (possibly edited), or
   /// null to drop it. A late answer (native already dropped the crumb at its deadline) is ignored.
   /// Returns whether the answer was still wanted.
-  bool answerBreadcrumbFilter(String requestId, BreadcrumbMessage? crumb);
+  bool answerBreadcrumbFilter(
+    String requestId,
+    BreadcrumbFilterAnswerMessage? crumb,
+  );
 
   /// [severity] is the SDK's internal integer (1..5) or null for unset. [fields] are the extra
   /// rows as a FLAT list `[key, value, key, value, ...]` (even length): a Pigeon map decodes to a

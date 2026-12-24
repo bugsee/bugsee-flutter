@@ -470,6 +470,14 @@ final class BugseeRuntime {
   );
 
   Future<bool> addBreadcrumb(BugseeBreadcrumb crumb) async {
+    final message = crumb.message;
+    if (message == null) {
+      throw ArgumentError.value(
+        crumb.message,
+        'breadcrumb',
+        'a breadcrumb needs a message',
+      );
+    }
     final data = crumb.data == null
         ? null
         : copyEventParams(crumb.data!, path: 'data');
@@ -480,7 +488,7 @@ final class BugseeRuntime {
         BreadcrumbMessage(
           category: crumb.category,
           level: crumb.level.name,
-          message: crumb.message,
+          message: message,
           type: crumb.type,
           data: data,
         ),

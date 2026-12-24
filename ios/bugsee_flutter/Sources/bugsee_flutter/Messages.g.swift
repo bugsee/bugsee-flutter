@@ -1054,7 +1054,9 @@ struct BreadcrumbFilterRequestMessage: Hashable, CustomStringConvertible {
   var requestId: String
   var category: String
   var level: String
-  var message: String
+  /// Null when the SDK made the crumb without a message (its own `http`, navigation and gesture
+  /// crumbs have none).
+  var message: String? = nil
   var type: String
   var data: [String: Any?]? = nil
 
@@ -1064,7 +1066,7 @@ struct BreadcrumbFilterRequestMessage: Hashable, CustomStringConvertible {
     let requestId = pigeonVar_list[0] as! String
     let category = pigeonVar_list[1] as! String
     let level = pigeonVar_list[2] as! String
-    let message = pigeonVar_list[3] as! String
+    let message: String? = nilOrValue(pigeonVar_list[3])
     let type = pigeonVar_list[4] as! String
     let data: [String: Any?]? = nilOrValue(pigeonVar_list[5])
 
@@ -1106,6 +1108,64 @@ struct BreadcrumbFilterRequestMessage: Hashable, CustomStringConvertible {
 
   public var description: String {
     return "BreadcrumbFilterRequestMessage(requestId: \(String(describing: requestId)), category: \(String(describing: category)), level: \(String(describing: level)), message: \(String(describing: message)), type: \(String(describing: type)), data: \(String(describing: data)))"
+  }
+}
+
+/// Dart's answer for one breadcrumb: like [BreadcrumbMessage], but [message] may be null (a crumb
+/// the SDK made without one stays without one).
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct BreadcrumbFilterAnswerMessage: Hashable, CustomStringConvertible {
+  var category: String
+  var level: String
+  var message: String? = nil
+  var type: String
+  var data: [String: Any?]? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> BreadcrumbFilterAnswerMessage? {
+    let category = pigeonVar_list[0] as! String
+    let level = pigeonVar_list[1] as! String
+    let message: String? = nilOrValue(pigeonVar_list[2])
+    let type = pigeonVar_list[3] as! String
+    let data: [String: Any?]? = nilOrValue(pigeonVar_list[4])
+
+    return BreadcrumbFilterAnswerMessage(
+      category: category,
+      level: level,
+      message: message,
+      type: type,
+      data: data
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      category,
+      level,
+      message,
+      type,
+      data,
+    ]
+  }
+  static func == (lhs: BreadcrumbFilterAnswerMessage, rhs: BreadcrumbFilterAnswerMessage) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.category, rhs.category) && MessagesPigeonInternal.deepEquals(lhs.level, rhs.level) && MessagesPigeonInternal.deepEquals(lhs.message, rhs.message) && MessagesPigeonInternal.deepEquals(lhs.type, rhs.type) && MessagesPigeonInternal.deepEquals(lhs.data, rhs.data)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("BreadcrumbFilterAnswerMessage")
+    MessagesPigeonInternal.deepHash(value: category, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: level, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: message, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: type, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: data, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "BreadcrumbFilterAnswerMessage(category: \(String(describing: category)), level: \(String(describing: level)), message: \(String(describing: message)), type: \(String(describing: type)), data: \(String(describing: data)))"
   }
 }
 
@@ -1342,8 +1402,10 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
     case 142:
       return BreadcrumbFilterRequestMessage.fromList(self.readValue() as! [Any?])
     case 143:
-      return LogLineMessage.fromList(self.readValue() as! [Any?])
+      return BreadcrumbFilterAnswerMessage.fromList(self.readValue() as! [Any?])
     case 144:
+      return LogLineMessage.fromList(self.readValue() as! [Any?])
+    case 145:
       return NetworkEventMessage.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1395,11 +1457,14 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? BreadcrumbFilterRequestMessage {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? LogLineMessage {
+    } else if let value = value as? BreadcrumbFilterAnswerMessage {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? NetworkEventMessage {
+    } else if let value = value as? LogLineMessage {
       super.writeByte(144)
+      super.writeValue(value.toList())
+    } else if let value = value as? NetworkEventMessage {
+      super.writeByte(145)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -1572,7 +1637,7 @@ protocol BugseeBridgeHostApi {
   /// Dart's answer to one [BreadcrumbFilterRequestMessage]: the crumb to record (possibly edited), or
   /// null to drop it. A late answer (native already dropped the crumb at its deadline) is ignored.
   /// Returns whether the answer was still wanted.
-  func answerBreadcrumbFilter(requestId: String, crumb: BreadcrumbMessage?) throws -> Bool
+  func answerBreadcrumbFilter(requestId: String, crumb: BreadcrumbFilterAnswerMessage?) throws -> Bool
   /// [severity] is the SDK's internal integer (1..5) or null for unset. [fields] are the extra
   /// rows as a FLAT list `[key, value, key, value, ...]` (even length): a Pigeon map decodes to a
   /// hash map and loses the order, which Android's SDK preserves when given an ordered map (iOS's
@@ -2529,7 +2594,7 @@ class BugseeBridgeHostApiSetup {
       answerBreadcrumbFilterChannel.setMessageHandler { message, reply in
         let args = message as! [Any?]
         let requestIdArg = args[0] as! String
-        let crumbArg: BreadcrumbMessage? = nilOrValue(args[1])
+        let crumbArg: BreadcrumbFilterAnswerMessage? = nilOrValue(args[1])
         do {
           let result = try api.answerBreadcrumbFilter(requestId: requestIdArg, crumb: crumbArg)
           reply(wrapResult(result))

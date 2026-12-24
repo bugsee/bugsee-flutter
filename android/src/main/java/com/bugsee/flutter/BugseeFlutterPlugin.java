@@ -894,7 +894,7 @@ public class BugseeFlutterPlugin
     @Override
     public Boolean answerBreadcrumbFilter(
             @NonNull final String requestId,
-            @Nullable final Messages.BreadcrumbMessage crumb
+            @Nullable final Messages.BreadcrumbFilterAnswerMessage crumb
     ) {
         return BreadcrumbFilterPipeline.shared().answer(requestId, crumb == null ? null
                 : new BreadcrumbFilterPipeline.Crumb(crumb.getCategory(), crumb.getLevel(),

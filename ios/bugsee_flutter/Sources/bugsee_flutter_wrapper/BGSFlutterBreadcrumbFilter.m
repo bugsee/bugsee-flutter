@@ -11,7 +11,8 @@ const NSUInteger BGSFlutterBreadcrumbFilterMaxPending = 32;
 const NSUInteger BGSFlutterBreadcrumbFilterMaxDepth = 16;
 
 NSString *BGSFlutterBreadcrumbLevelName(NSInteger level) {
-  // iOS `BugseeLogLevel`: error 1, warning 2, info 3, debug 4 (no fatal).
+  // iOS `BugseeLogLevel`: error 1, warning 2, info 3, debug 4, verbose 5 (no fatal). Verbose has no
+  // name of its own on the wire: Dart sees `debug`, and `apply` keeps 5 when Dart answers `debug`.
   switch (level) {
     case BugseeLogLevelError:
       return @"error";
@@ -20,6 +21,7 @@ NSString *BGSFlutterBreadcrumbLevelName(NSInteger level) {
     case BugseeLogLevelInfo:
       return @"info";
     case BugseeLogLevelDebug:
+    case BugseeLogLevelVerbose:
       return @"debug";
     default:
       return nil;
@@ -376,10 +378,12 @@ static void RunDecision(BGSFlutterBreadcrumbDecision decision, id crumb) {
 - (nullable BGSFlutterBreadcrumbValue *)snapshot:(id<BGSBreadcrumb>)crumb {
   NSString *category = crumb.category;
   NSString *level = BGSFlutterBreadcrumbLevelName(crumb.level);
+  // A crumb the SDK made may carry no message (nil): it reaches Dart as null.
   NSString *message = crumb.message;
   NSString *type = crumb.type;
   if (![category isKindOfClass:[NSString class]] || level == nil ||
-      ![message isKindOfClass:[NSString class]] || ![type isKindOfClass:[NSString class]]) {
+      (message != nil && ![message isKindOfClass:[NSString class]]) ||
+      ![type isKindOfClass:[NSString class]]) {
     return nil;
   }
   NSDictionary *raw = crumb.data;
@@ -450,7 +454,7 @@ static id CopyValue(id value, NSUInteger depth) {
 /// Writes Dart's answer onto the crumb the SDK lent and reads every field back. Returns whether all
 /// of it stuck; anything less drops the crumb (a half-edited one would keep what was not redacted).
 - (BOOL)apply:(BGSFlutterBreadcrumbValue *)answer to:(id<BGSBreadcrumb>)crumb {
-  const NSInteger level = [BGSFlutterFacadeOps breadcrumbLevelForName:answer.level];
+  NSInteger level = [BGSFlutterFacadeOps breadcrumbLevelForName:answer.level];
   if (level < 0) {
     return NO;
   }
@@ -461,13 +465,18 @@ static id CopyValue(id value, NSUInteger depth) {
       return NO;
     }
   }
+  // Dart sees `debug` for both debug and verbose: an answer that names the crumb's own level keeps it.
+  const NSInteger sent = crumb.level;
+  if ([BGSFlutterBreadcrumbLevelName(sent) isEqualToString:answer.level]) {
+    level = sent;
+  }
   crumb.category = answer.category;
   crumb.level = level;
   crumb.message = answer.message;
   crumb.type = answer.type;
   crumb.data = data;
   if (![crumb.category isEqualToString:answer.category] || crumb.level != level ||
-      ![crumb.message isEqualToString:answer.message] || ![crumb.type isEqualToString:answer.type]) {
+      !(crumb.message == answer.message || [crumb.message isEqualToString:answer.message]) || ![crumb.type isEqualToString:answer.type]) {
     return NO;
   }
   NSDictionary *stored = crumb.data;

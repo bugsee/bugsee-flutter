@@ -341,7 +341,32 @@
   XCTAssertEqual(_delivered.count, 1u);
 }
 
+- (void)testAVerboseCrumbWithoutAMessageReachesDartAndKeepsItsLevel {
+  [self enable];
+  BGSFakeBreadcrumb *crumb = [[BGSFakeBreadcrumb alloc] init];
+  crumb.level = BugseeLogLevelVerbose;
+  crumb.message = nil;
+  NSMutableArray *decisions = [self ask:crumb];
+  [self runPosted];
+  XCTAssertEqual(_delivered.count, 1u);
+  XCTAssertNil(_delivered[0].crumb.message);
+  XCTAssertEqualObjects(_delivered[0].crumb.level, @"debug");
+  BGSFlutterBreadcrumbValue *answer =
+      [[BGSFlutterBreadcrumbValue alloc] initWithCategory:@"http"
+                                                    level:@"debug"
+                                                  message:nil
+                                                     type:@"default"
+                                                     data:@{@"url" : @"https://x.test/"}];
+  XCTAssertTrue([_filter answerRequestId:_delivered[0].requestId crumb:answer]);
+  XCTAssertEqual(decisions.count, 1u);
+  XCTAssertTrue(decisions[0] == crumb);
+  XCTAssertEqual(crumb.level, BugseeLogLevelVerbose);
+  XCTAssertNil(crumb.message);
+  XCTAssertEqualObjects(crumb.data, @{@"url" : @"https://x.test/"});
+}
+
 - (void)testLevelsHaveTheirNames {
+  XCTAssertEqualObjects(BGSFlutterBreadcrumbLevelName(BugseeLogLevelVerbose), @"debug");
   XCTAssertEqualObjects(BGSFlutterBreadcrumbLevelName(BugseeLogLevelError), @"error");
   XCTAssertEqualObjects(BGSFlutterBreadcrumbLevelName(BugseeLogLevelDebug), @"debug");
   XCTAssertNil(BGSFlutterBreadcrumbLevelName(0));

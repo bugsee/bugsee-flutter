@@ -348,7 +348,7 @@ class BugseeBridge implements BugseeBridgeFlutterApi {
 
   Future<void> _filterBreadcrumb(BreadcrumbFilterRequestMessage request) async {
     // Fail closed: everything but a valid crumb from the filter is a drop (null).
-    BreadcrumbMessage? answer;
+    BreadcrumbFilterAnswerMessage? answer;
     final filter = _breadcrumbFilter;
     if (filter != null) {
       try {
@@ -374,7 +374,7 @@ class BugseeBridge implements BugseeBridgeFlutterApi {
     }
   }
 
-  Future<BreadcrumbMessage?> _runBreadcrumbFilter(
+  Future<BreadcrumbFilterAnswerMessage?> _runBreadcrumbFilter(
     BugseeBreadcrumbFilter filter,
     BreadcrumbFilterRequestMessage request,
   ) async {
@@ -420,7 +420,7 @@ class BugseeBridge implements BugseeBridgeFlutterApi {
         'or null.',
       );
     }
-    return BreadcrumbMessage(
+    return BreadcrumbFilterAnswerMessage(
       category: result.category,
       level: result.level.name,
       message: result.message,

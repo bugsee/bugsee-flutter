@@ -29,7 +29,10 @@ class FakeNative {
           enabled = args[0]! as bool;
           return _codec.encodeMessage(<Object?>[null]);
         }
-        answers.add((args[0]! as String, args[1] as BreadcrumbMessage?));
+        answers.add((
+          args[0]! as String,
+          args[1] as BreadcrumbFilterAnswerMessage?,
+        ));
         return _codec.encodeMessage(<Object?>[true]);
       });
     }
@@ -42,7 +45,7 @@ class FakeNative {
 
   final TestDefaultBinaryMessenger messenger;
   final List<String> calls = [];
-  final List<(String, BreadcrumbMessage?)> answers = [];
+  final List<(String, BreadcrumbFilterAnswerMessage?)> answers = [];
   bool enabled = false;
   bool refuse = false;
 
@@ -50,7 +53,7 @@ class FakeNative {
     String id = 'r1',
     String category = 'http',
     String level = 'info',
-    String message = 'GET https://x.test/?token=abc',
+    String? message = 'GET https://x.test/?token=abc',
     String type = 'default',
     Map<String, Object?>? data,
   }) => messenger.handlePlatformMessage(
@@ -151,6 +154,30 @@ void main() {
       });
     });
 
+    test(
+      'a crumb without a message reaches the filter and stays without',
+      () async {
+        BugseeBreadcrumb? seen;
+        await bridge.setBreadcrumbFilter((c) {
+          seen = c;
+          return BugseeBreadcrumb(
+            category: c.category,
+            type: c.type,
+            data: {'url': 'https://x.test/'},
+          );
+        });
+        await native.ask(
+          message: null,
+          data: {'url': 'https://x.test/?token=abc'},
+        );
+        await settle();
+        expect(seen!.message, isNull);
+        final crumb = native.answers.single.$2!;
+        expect(crumb.message, isNull);
+        expect(crumb.data, {'url': 'https://x.test/'});
+      },
+    );
+
     test('the filter sees the crumb and an async edit is answered', () async {
       BugseeBreadcrumb? seen;
       await bridge.setBreadcrumbFilter((c) async {
@@ -158,7 +185,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 5));
         return BugseeBreadcrumb(
           category: c.category,
-          message: c.message.split('?').first,
+          message: c.message!.split('?').first,
           level: BreadcrumbLevel.warning,
           type: c.type,
         );

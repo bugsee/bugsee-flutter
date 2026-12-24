@@ -20,7 +20,7 @@
 //     and the `BlackoutStarted` / `BlackoutEnded` lifecycle events say. (A stop the SDK does by
 //     itself, iOS after a refused placeholder token, is not this: see doc/verification.md.)
 //
-// Every measurement is printed as `integration: ...`; the asserts hold what is the same on both
+// The in-window batch is asserted in the bundle (the stand-in is required). Every measurement is printed as `integration: ...`; the asserts hold what is the same on both
 // platforms and what the docs state. On iOS, `xcrun simctl uninstall <udid>
 // com.bugsee.bugseeFlutterExample` before running it after facade_test (pending reports make the
 // SDK stop a later launch of the same install).
@@ -136,7 +136,8 @@ void main() {
       final deadline = DateTime.now().add(const Duration(seconds: 30));
       while (DateTime.now().isBefore(deadline)) {
         batches++;
-        final id = 'wl-$attempt-$batches';
+        // The trailing dot keeps wl-1-1 from matching inside wl-1-10.
+        final id = 'wl-$attempt-$batches.';
         sent.add(id);
         final before = Bugsee.getStatus();
         final calls =
@@ -203,40 +204,55 @@ void main() {
     say('launching: platform=${android ? 'android' : 'ios'}');
 
     // What the SDK KEPT of the window batch, read from an uploaded bundle (bugsee-cocoa#227).
-    if (endpoint.isEmpty) {
+    expect(
+      endpoint,
+      isNotEmpty,
+      reason: 'the bundle is what this test measures: run against support/mock_api.py (BUGSEE_ENDPOINT)',
+    );
+    final summary =
+        'launching-blackout ${DateTime.now().microsecondsSinceEpoch}';
+    await Bugsee.upload(summary, 'calls made while launching');
+    final texts = await _bundleTexts(summary);
+    expect(
+      texts,
+      isNotNull,
+      reason: 'no bundle for "$summary" reached the stand-in API',
+    );
+    say('launching: bundle entries=${texts!.keys.toList()}');
+    final inWindow = windowId!;
+    for (final id in sent) {
+      final where = [
+        for (final e in texts.entries)
+          if (e.value.contains(id)) e.key,
+      ];
       say(
-        'launching: no BUGSEE_ENDPOINT, the bundle was not read (not measured)',
+        'launching: batch $id${id == inWindow ? ' (IN THE WINDOW)' : ''} '
+        'found in ${where.isEmpty ? 'nothing' : where}',
       );
-    } else {
-      final summary =
-          'launching-blackout ${DateTime.now().microsecondsSinceEpoch}';
-      await Bugsee.upload(summary, 'calls made while launching');
-      final texts = await _bundleTexts(summary);
-      expect(
-        texts,
-        isNotNull,
-        reason: 'no bundle for "$summary" reached the stand-in API',
-      );
-      say('launching: bundle entries=${texts!.keys.toList()}');
-      final inWindow = windowId!;
-      for (final id in sent) {
-        final where = [
-          for (final e in texts.entries)
-            if (e.value.contains(id)) e.key,
-        ];
-        say(
-          'launching: batch $id${id == inWindow ? ' (IN THE WINDOW)' : ''} '
-          'found in ${where.isEmpty ? 'nothing' : where}',
-        );
-      }
-      for (final kind in const [
-        'while-launching-', // event and trace names
-        'while launching ', // log line and breadcrumb message
-      ]) {
-        final kept = texts.values.any((t) => t.contains('$kind$inWindow'));
-        say('launching: window batch "$kind<id>" in the bundle: $kept');
-      }
     }
+    // What the docs record as device facts (doc/api-surface.md "WHILE the status is
+    // launching", doc/verification.md section 12, doc/design-rules.md). If an SDK bump
+    // changes one (bugsee-cocoa#227 coming back), update those docs with this list.
+    final expected = <String, String>{
+      'events.user.json': 'while-launching-$inWindow',
+      'log.json': 'while launching $inWindow',
+      'breadcrumbs.json': 'while launching $inWindow',
+      // Android drops the trace (not investigated); iOS keeps it.
+      if (!android) 'traces.user.json': 'while-launching-$inWindow',
+    };
+    for (final e in expected.entries) {
+      expect(
+        texts[e.key],
+        contains(e.value),
+        reason:
+            'the SDK kept the in-window batch in ${e.key} when this was measured '
+            '(doc/api-surface.md, doc/verification.md section 12, doc/design-rules.md: update them with this)',
+      );
+    }
+    say(
+      'launching: trace in traces.user.json: '
+      '${texts['traces.user.json']?.contains('while-launching-$inWindow')}',
+    );
 
     await Bugsee.clearAllAttributes();
     await _stopAndWait();

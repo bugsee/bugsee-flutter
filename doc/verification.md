@@ -512,8 +512,8 @@ simulator (iPhone 17 Pro); a fresh install per iOS run (`xcrun simctl uninstall`
 
 1. **Calls while `launching`** (bugsee-cocoa#227, an early 7.0 beta dropped them; React Native holds them in `BGSRNLaunchHold`).
    The window is a few milliseconds on a simulator, so the test sends batches of calls back to back between two `getStatus` and keeps
-   the batch whose both statuses say `launching` (up to 8 launches; the test FAILS if none is caught, so a green run measured something).
-   Each batch has its own id (`wl-<attempt>-<batch>`) in the event and trace names, the log line and the breadcrumb message. Result on
+   the batch whose both statuses say `launching` (up to 8 launches; the test FAILS if none is caught, so a green run measured something; it also asserts the kept events/log/breadcrumbs (and the iOS trace) in the bundle, so it needs the stand-in on both platforms).
+   Each batch has its own id (`wl-<attempt>-<batch>.`, the dot stops `wl-1-1` matching `wl-1-10`) in the event and trace names, the log line and the breadcrumb message. Result on
    BOTH platforms: `event`, `trace`, `log`, `setAttribute` and `getAttribute` returned without error, `addBreadcrumb` answered `true`, the
    attribute read back `kept` (these two answers do not show what the SDK did: the attribute store is persisted and not gated, the
    breadcrumb `true` is the wrapper's own gate). What the SDK KEPT is read from the uploaded bundle (`Bugsee.upload` once launched, then

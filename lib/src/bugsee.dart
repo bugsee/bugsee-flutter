@@ -92,9 +92,9 @@ abstract final class Bugsee {
   /// but on Android a launch that starts before the queued deletion runs makes it skip (nothing is
   /// deleted, or with [includingBundles] the bundles are kept) and the result is `false`.
   ///
-  /// Always deleted: the recorded capture (the rolling video, logs and events kept on disk). The same on both SDKs at the versions this plugin pins (Android 7.7.0, iOS
-  /// 7.2.0); Android 7.3.1 and earlier did the same, so the old difference is only in what the
-  /// flags add:
+  /// Always deleted: the recorded capture (the rolling video, logs and events kept on disk). The
+  /// same on both SDKs at the versions this plugin pins (Android 7.7.0, iOS 7.2.0); Android 7.3.1
+  /// and earlier did the same, so the old difference is only in what the flags add:
   ///
   /// * [includingIntermediate]: also the report snapshots, the data already set aside for a report
   ///   that is not bundled yet. Default `false`.

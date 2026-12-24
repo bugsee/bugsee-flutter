@@ -26,7 +26,7 @@ flutter test integration_test/launch_test.dart -d <emulator or simulator id>
 ```
 
 `launch_test` (launch, status transitions, options read back, launching twice, stop, launch again), `cold_start_test` (a launch before
-`runApp`), `facade_test`, `exceptions_test`, `attachments_test`, `view_hierarchy_test`, `network_test`, `logs_test` and `feedback_test` are in
+`runApp`), `facade_test`, `launching_blackout_test` (calls while `launching`, blackout across `stop`), `blackout_selfstop_test` (iOS, a stop the SDK makes itself), `exceptions_test`, `attachments_test`, `view_hierarchy_test`, `network_test`, `logs_test` and `feedback_test` are in
 `integration_test/`. `network_test`, `logs_test` and `attachments_test` also need the loopback stand-in for the Bugsee API
 (`integration_test/support/mock_api.py`) and `--dart-define=BUGSEE_ENDPOINT=http://<host>:<port>` (`10.0.2.2` from an Android emulator,
 `localhost` from an iOS simulator); the exact commands and the other flags (`NET_HOLD`, `LOGS_HOLD`) are in

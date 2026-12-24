@@ -28,6 +28,7 @@
 @property(nonatomic) BOOL stopped;
 @property(nonatomic, copy) NSArray<NSNumber *> *deleteFlags;
 @property(nonatomic, copy) void (^deleteCompletion)(BOOL);
+@property(nonatomic) BOOL answerThenThrow;
 /// Mimics the SDK's total-size overflow: the key being overwritten is removed, then the value dropped.
 @property(nonatomic) BOOL removeKeyOnReject;
 @property(nonatomic) NSInteger crumbLevel;
@@ -155,6 +156,10 @@
   [self record:@"deleteCollectedData"];
   self.deleteFlags = @[ @(includingIntermediate), @(includingBundles) ];
   self.deleteCompletion = completion;
+  if (self.answerThenThrow) {
+    completion(YES);
+    @throw [NSException exceptionWithName:@"FakeSdkThrow" reason:@"after answering" userInfo:nil];
+  }
 }
 - (void)showReportDialogSummary:(NSString *)summary
                     description:(NSString *)description
@@ -505,6 +510,22 @@
   _sdk.deleteCompletion(YES);
   _sdk.deleteCompletion(NO);
   XCTAssertEqualObjects(answers, @[ @YES ], @"a second SDK answer is dropped");
+}
+
+- (void)testDeleteCollectedDataThatAnswersThenThrowsAnswersOnce {
+  _sdk.stopped = YES;
+  _sdk.answerThenThrow = YES;
+  NSMutableArray<NSNumber *> *answers = [NSMutableArray array];
+  BGSFlutterFacadeResult *r = [BGSFlutterFacadeOps deleteCollectedDataWithSdk:_sdk
+                                                        includingIntermediate:NO
+                                                             includingBundles:NO
+                                                                   completion:^(BOOL deleted) {
+                                                                     [answers addObject:@(deleted)];
+                                                                   }];
+  XCTAssertFalse(r.failed, @"the SDK answered before it threw");
+  XCTAssertEqualObjects(answers, @[ @YES ]);
+  _sdk.deleteCompletion(NO);
+  XCTAssertEqualObjects(answers, @[ @YES ], @"a later answer is dropped");
 }
 
 - (void)testDeleteCollectedDataIsRefusedWhileTheSdkIsNotStopped {

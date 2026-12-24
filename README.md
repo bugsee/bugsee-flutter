@@ -256,12 +256,13 @@ void main() {
 }
 ```
 
-For a stack neither the capture nor the SDKs see (a `cupertino_http` or `cronet_http` client, gRPC, a WebSocket handshake), report the
-finished exchange yourself. It goes through the same filter, gate and queue, and works with or without `installNetworkCapture()`:
+For a stack neither the `dart:io` capture nor the SDKs' own interception records (gRPC, a WebSocket handshake, a platform channel, a native
+client the SDK does not intercept; `cupertino_http` and `cronet_http` only where the SDK's interception does not reach them), report the
+finished exchange yourself. There is no deduplication: do not report an exchange the SDK already records. It goes through the same filter, gate and queue, and works with or without `installNetworkCapture()`:
 
 ```dart
 final started = DateTime.now();
-final response = await cupertinoClient.get(uri);          // any client Bugsee cannot see
+final response = await grpcLikeClient.get(uri);          // a client neither Bugsee capture records
 await Bugsee.addNetworkEvent(BugseeNetworkExchange(
   method: 'GET',
   url: uri.toString(),

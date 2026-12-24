@@ -206,7 +206,10 @@ final class NetworkPipeline {
         bytes += estimateBytes(event);
       }
       if (_queue.length + events.length > maxQueuedEvents ||
-          _queuedBytes + bytes > maxQueuedBytes) {
+          // An empty queue takes a group of any size (bounded by the body limit): the budget
+          // protects against a backlog, and refusing an exchange whose two large bodies exceed
+          // it alone would drop traffic the dart:io capture keeps.
+          (_queuedBytes > 0 && _queuedBytes + bytes > maxQueuedBytes)) {
         _droppedFull += events.length;
         if (!_warnedFull) {
           _warnedFull = true;

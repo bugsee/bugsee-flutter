@@ -7,8 +7,9 @@ The second beta (a prerelease). Moves to the Bugsee Android SDK 7.7.0, the iOS S
 
 This is NOT part of 10.0.0-beta.2 (already published): it moves under the next version's heading at the version bump (PLAN.md release checklist, step 3).
 
-* **`Bugsee.addNetworkEvent(BugseeNetworkExchange)`**: reports one finished network exchange the app observed itself, for a stack the `dart:io` capture
-  cannot see (`cupertino_http`, `cronet_http`, gRPC, a WebSocket handshake). It completes with `true` when the exchange was accepted into the
+* **`Bugsee.addNetworkEvent(BugseeNetworkExchange)`**: reports one finished network exchange the app observed itself, for a stack neither the `dart:io` capture
+  nor the SDK's own interception records (gRPC, a WebSocket handshake, a platform channel; `cupertino_http`/`cronet_http` only where the SDK's
+  interception does not reach them). There is no deduplication. It completes with `true` when the exchange was accepted into the
   same pipeline as `installNetworkCapture` (Dart filter, launched and `capture.network` gate, bounded queue, `requiresFiltering = true`, URL
   hygiene, body-size limit, never Bugsee's own hosts), and works whether or not the capture is installed. The SDK is told the mechanism is `manual`.
   An invalid exchange is a `BugseeArgumentException`.

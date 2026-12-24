@@ -8,8 +8,9 @@ import 'network_event.dart';
 import 'network_policy.dart';
 import 'url_redaction.dart';
 
-/// A finished HTTP-style exchange made through a stack the automatic capture cannot see
-/// (`cupertino_http`, `cronet_http`, gRPC, a WebSocket handshake, a platform channel), reported
+/// A finished HTTP-style exchange made through a stack neither the `dart:io` capture nor the SDK's
+/// own interception records (gRPC, a WebSocket handshake, a platform channel; `cupertino_http` or
+/// `cronet_http` only where the SDK's interception does not reach them), reported
 /// with `Bugsee.addNetworkEvent`.
 ///
 /// Exactly one outcome is given: a [statusCode] (a response arrived; any status, 4xx and 5xx

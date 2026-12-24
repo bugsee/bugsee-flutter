@@ -202,6 +202,26 @@ void main() {
       },
     );
 
+    test(
+      'submitAll takes a group over the byte budget when the queue is empty',
+      () async {
+        final body = 'x' * NetworkPolicy.maxBodyBytes;
+        final pair = [event('a', body: body), event('a', body: body)];
+        final rig = Rig(bodySizeLimit: NetworkPolicy.maxBodyBytes);
+        rig.gate = Completer<void>();
+        expect(
+          NetworkPipeline.estimateBytes(pair.first) * 2,
+          greaterThan(8 * 1024 * 1024),
+        );
+        expect(rig.pipeline.submitAll(pair), isTrue);
+        expect(rig.pipeline.stats.droppedQueueFull, 0);
+        // A second group waits for room: the queue is no longer empty.
+        expect(rig.pipeline.submitAll(pair), isFalse);
+        rig.gate!.complete();
+        await rig.pipeline.flush();
+      },
+    );
+
     test('what left the queue frees its room', () async {
       final rig = Rig(maxQueuedEvents: 2, maxBatchEvents: 1);
       rig.pipeline.submit(event('a'));

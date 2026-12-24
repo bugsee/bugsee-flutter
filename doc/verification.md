@@ -504,6 +504,26 @@ Findings of the build of this check, each a fact about the toolchain and not abo
 * Stopping a `devicectl --console` child terminates the app it launched, late: the next launch of the run was killed with SIGTERM 0.2 s after it started. The run waits 10 s.
 * The pinned `symbols.py` needs the `requests` package (not installed by default) and prints a `SyntaxWarning` on a current Python (`'^\-+'`).
 
+### 12. Calls while launching, blackout across stop (issue #85)
+
+`example/integration_test/launching_blackout_test.dart`, Android 7.7.0 on an API 33 emulator (`Pixel_7_Pro`), iOS 7.2.0 on an iOS 27.3
+simulator (iPhone 17 Pro); a fresh install per iOS run (`xcrun simctl uninstall`). Two behaviours other wrappers work around:
+
+1. **Calls while `launching`** (bugsee-cocoa#227, an early 7.0 beta dropped them; React Native holds them in `BGSRNLaunchHold`).
+   The window is a few milliseconds on a simulator, so the test sends batches of calls back to back between two `getStatus` and keeps
+   the batch whose both statuses say `launching` (up to 8 launches). Result on BOTH platforms: `event`, `trace`, `log`,
+   `setAttribute` and `getAttribute` returned without error, `addBreadcrumb` answered `true` (the wrapper's gate counts `launching`), the
+   attribute read back `kept`. `event`, `trace` and `log` cannot be read back, so "the SDK kept them" is not proven here, only that nothing
+   was refused or thrown. The #227 drop does not show at the pins; **no hold or queue was added** (the wrapper queues and gates nothing).
+   The row is in `doc/api-surface.md`. With the retry the window was seen on every run (the first or second launch on iOS, the first on Android).
+2. **Blackout across `stop`**. `startBlackout` while launched, `Bugsee.stop`, launch again: on both platforms the events are
+   `BlackoutStarted, Stopping, BlackoutEnded, Stopped`, `isBlackout` is `false` after the stop and after the second launch. The claim
+   that the iOS SDK does not end a blackout on `stop` does **not reproduce** for a stop the app makes, so no wrapper change was made.
+   Observed by hand, not kept as a test (it needs a second SDK-side condition): when the SDK stops by itself on iOS (the placeholder token
+   is refused a few hundred milliseconds after a launch: `Stopping, Stopped` with no `stop` call), a blackout that was in effect stayed set
+   (`isBlackout` true, no `BlackoutEnded`). The wrapper does not see that stop coming and does not end it; the app can call `endBlackout`
+   when `statusChanges` says `stopped`. The Dart doc of `startBlackout` says so.
+
 ## Findings
 
 ### Defects

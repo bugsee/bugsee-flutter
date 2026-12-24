@@ -360,8 +360,9 @@ abstract final class Bugsee {
   /// **May be called before [launch]** on both platforms: capture then starts blacked out
   /// ([isBlackout] reflects it at once). On Android a blackout lasts from launch to [stop] (stopping
   /// ends it, with a `BlackoutEnded` lifecycle event) and a later launch starts without one, except
-  /// one requested WHILE the SDK is stopping, which the stop hands to the next launch; iOS keeps the
-  /// flag until [endBlackout].
+  /// one requested WHILE the SDK is stopping, which the stop hands to the next launch. iOS (measured
+  /// at 7.2.0) ends it at [stop] too (`BlackoutEnded` before `Stopped`); a stop the SDK makes by
+  /// itself (a refused token) was seen to leave the flag set: call [endBlackout] then.
   static Future<void> startBlackout() => _runtime.startBlackout();
 
   /// Resumes what [startBlackout] suppressed. Before [launch] it cancels an earlier

@@ -111,6 +111,7 @@ The wrapper queues nothing and gates nothing (the one exception is `deleteCollec
 | `setBreadcrumbFilter` | works before launch: `BugseeCaptureCoordinator.setDataFilter` keeps it for providers that do not exist yet | stored in `BGSBugseeEnvironment setUserFilter:forClass:` | works before launch (source-read, not device-measured); crumbs recorded before the call are unfiltered |
 | `deleteCollectedDataOnDevice` | works ONLY while Stopped, the opposite of every other row: refuses with `false` otherwise (`BugseeInternal.deleteCollectedDataOnDevice`, `sExecutionState.isStopped()`); a launch before the queued wipe runs makes it skip | works only while stopped; a launch called during the deletion waits for it | works before the first launch and after `stop`; the wrapper gates on the status on both platforms (`BugseeNotStoppedException` / failure code `not-stopped`) |
 | `setReportHandler` | the handler is the wrapper's: register it before `launch` to see reports recovered while launching | same | stored natively; works before launch |
+| any of the calls above WHILE the status is `launching` (not before) | the same calls, issued back to back with `getStatus` between them inside the window, returned without error; a breadcrumb answered `true`; the attribute read back | same: nothing threw, the breadcrumb answered `true`, the attribute read back. `event`, `trace` and `log` have no read-back: the SDK source (`Bugsee.m:1630-1641`, above) is the evidence that iOS keeps them, and nothing seen contradicts it | the early-7.0-beta drop (bugsee-cocoa#227) does NOT reproduce at the pins as far as it can be read back; the wrapper adds no hold or queue (it queues and gates nothing). `example/integration_test/launching_blackout_test.dart` |
 | `lifecycleEvents` | events buffered natively until Dart attaches, then replayed in order | same | the first call into the plugin attaches |
 
 Not attached to an engine (the plugin detached, or the app was built without it): every call is a `BugseeException`
@@ -165,6 +166,11 @@ clears; `Bugsee.reportHandler` reads it back. The handler receives a `ReportProx
 documented on `BugseeReportHandler`.
 
 ## Evidence
+
+`example/integration_test/launching_blackout_test.dart` (issue #85; Android 7.7.0 on an API 33 emulator, iOS 7.2.0 on an iOS 27.3
+simulator): calls issued while the SDK `launching` (attribute, breadcrumb answer: see the table above) and a blackout across `stop`:
+on both SDKs `Bugsee.stop` ends it (`BlackoutEnded` raised, `isBlackout` false, and false after the next launch). Detail in
+`doc/verification.md`, section 12.
 
 `example/integration_test/facade_test.dart` ran on an Android emulator (API 33) and an iOS simulator (26.5), next to
 `launch_test` and `cold_start_test`:

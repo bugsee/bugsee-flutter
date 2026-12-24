@@ -8,6 +8,8 @@ The second beta (a prerelease). Moves to the Bugsee Android SDK 7.7.0, the iOS S
 * `videoIncluded` leaves the captured video out of one report: `Bugsee.upload(..., videoIncluded: false)`,
   `Bugsee.reportException(..., videoIncluded: false)`, `ReportProxy.setVideoIncluded` and `CreatedReport.setVideoIncluded` (new in Android 7.7.0
   and iOS 7.2.0).
+* `Bugsee.testNativeCrash()` crashes the app on purpose with the native SDK's own test crash (Android `Bugsee.testCrash()`, iOS `+[Bugsee testCrash]`), to check
+  native crash capture end to end; the report is sent on the next launch (`doc/api-surface.md`).
 * `BugseeOptions.detectExitMemoryLimit` (`detect.exit.memory_limit`, Android only: records exits by the Android 17 memory limiter; the SDK default is on).
 
 ### Changes

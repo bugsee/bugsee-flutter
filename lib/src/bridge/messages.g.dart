@@ -2429,6 +2429,29 @@ class BugseeBridgeHostApi {
     );
   }
 
+  /// Crashes the app on purpose with the SDK's own test crash (Android `Bugsee.testCrash()`, iOS
+  /// `+[Bugsee testCrash]`), so native crash capture can be checked end to end. Both SDKs do it by
+  /// throwing; the real facade throws from a fresh main-thread turn, outside every catch, so the
+  /// exception is uncaught (the Pigeon handler would otherwise turn it into a reply). The reply
+  /// is sent before the crash. Needs no launched SDK (without one nothing records the crash).
+  Future<void> testNativeCrash() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.testNativeCrash$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
   /// Null or empty clears (Android alone would store an empty string).
   Future<void> setUserIdentifier(String? identifier) async {
     final pigeonVar_channelName =

@@ -792,6 +792,14 @@ public class BugseeFlutterPlugin
     }
 
     @Override
+    public void testNativeCrash() {
+        facade(sdk -> {
+            FacadeOps.testNativeCrash(sdk);
+            return null;
+        });
+    }
+
+    @Override
     public void setUserIdentifier(@Nullable final String identifier) {
         facade(sdk -> {
             FacadeOps.setUserIdentifier(sdk, identifier);

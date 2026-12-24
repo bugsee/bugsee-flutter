@@ -230,6 +230,9 @@ The installed handlers file **error** reports (once per error, rate limited); `i
 reports instead (why error is the default: doc/exceptions.md). For readable stacks build with
 `--obfuscate --split-debug-info=<dir>` and upload `<dir>/*.symbols` (doc/exceptions.md, section 5).
 
+To check that native crash capture works end to end, call `Bugsee.testNativeCrash()` (the SDK's own test crash) after launch:
+**the app terminates** and the report is sent on the next launch. Use it in a debug or test build only.
+
 ### Network ([doc/network.md](doc/network.md))
 
 The SDKs' network interception cannot see `dart:io` (`package:http`, dio's default adapter, `Image.network`, a plain `HttpClient`), so

@@ -122,6 +122,9 @@ class FacadeFake extends BugseeBridgeHostApi {
       _record('clearAllAttributes', [], null);
 
   @override
+  Future<void> testNativeCrash() async => _record('testNativeCrash', [], null);
+
+  @override
   Future<void> setUserIdentifier(String? identifier) async =>
       _record('setUserIdentifier', [identifier], null);
 

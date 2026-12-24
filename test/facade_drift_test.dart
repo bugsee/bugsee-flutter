@@ -185,6 +185,7 @@ void main() {
       'getAllAttributes',
       'clearAttribute',
       'clearAllAttributes',
+      'testNativeCrash',
       'setUserIdentifier',
       'getUserIdentifier',
       'trace',

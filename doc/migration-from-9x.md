@@ -134,6 +134,7 @@ Bugsee.setNetworkFilter((e) { e.headers.remove('authorization'); return e; });
 | `BugseeSeverityLevel` (`low`, `medium`, `high`, `critical`, `blocker`) | `ReportSeverity` (`veryLow` with the alias `low`, `medium`, `high`, `critical`, `blocker`; same values 1 to 5) |
 | `BugseeIssueType` | `ReportType` (`bug`, `crash`, `error`) |
 | `setAttachmentsCallback(BugseeAttachmentsCallback)` with `BugseeAttachment(name, filename, data)` | **removed**: `setReportHandler(BugseeReportHandler(...))` and `ReportProxy.addAttachment(path, ...)` / `addAttachmentBytes(bytes, ...)` |
+| `testExceptionCrash()` / `testSignalCrash()` | `testNativeCrash()`: one call, the SDK's own test crash (a thrown exception on both platforms; there is no signal variant). The app terminates and the report arrives on the next launch |
 | (none) | `createReport()`, `ReportProxy` edits (summary, description, email, severity, labels, attributes, screenshot) |
 | `setLifecycleCallback(void Function(BugseeLifecycleEventType))` | `lifecycleEvents`, a `Stream<LifecycleEvent>` (`name` is the SDK's event name, `reportId` where it carries one); status changes are `statusChanges`. The 9.x enum members `resumed`/`paused` have no 7.x event |
 

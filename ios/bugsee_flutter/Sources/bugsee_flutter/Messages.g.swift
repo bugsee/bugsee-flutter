@@ -1473,6 +1473,12 @@ protocol BugseeBridgeHostApi {
   /// A no-op when the attribute is not set.
   func clearAttribute(name: String) throws
   func clearAllAttributes() throws
+  /// Crashes the app on purpose with the SDK's own test crash (Android `Bugsee.testCrash()`, iOS
+  /// `+[Bugsee testCrash]`), so native crash capture can be checked end to end. Both SDKs do it by
+  /// throwing; the real facade throws from a fresh main-thread turn, outside every catch, so the
+  /// exception is uncaught (the Pigeon handler would otherwise turn it into a reply). The reply
+  /// is sent before the crash. Needs no launched SDK (without one nothing records the crash).
+  func testNativeCrash() throws
   /// Null or empty clears (Android alone would store an empty string).
   func setUserIdentifier(identifier: String?) throws
   /// Null when none is set (an empty identifier reads as none).
@@ -2311,6 +2317,24 @@ class BugseeBridgeHostApiSetup {
       }
     } else {
       clearAllAttributesChannel.setMessageHandler(nil)
+    }
+    /// Crashes the app on purpose with the SDK's own test crash (Android `Bugsee.testCrash()`, iOS
+    /// `+[Bugsee testCrash]`), so native crash capture can be checked end to end. Both SDKs do it by
+    /// throwing; the real facade throws from a fresh main-thread turn, outside every catch, so the
+    /// exception is uncaught (the Pigeon handler would otherwise turn it into a reply). The reply
+    /// is sent before the crash. Needs no launched SDK (without one nothing records the crash).
+    let testNativeCrashChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.testNativeCrash\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      testNativeCrashChannel.setMessageHandler { _, reply in
+        do {
+          try api.testNativeCrash()
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      testNativeCrashChannel.setMessageHandler(nil)
     }
     /// Null or empty clears (Android alone would store an empty string).
     let setUserIdentifierChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.setUserIdentifier\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)

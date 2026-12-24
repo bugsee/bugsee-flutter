@@ -425,6 +425,9 @@ final class BugseeRuntime {
   Future<void> clearAllAttributes() =>
       _call<void>('clearAllAttributes', null, () => host.clearAllAttributes());
 
+  Future<void> testNativeCrash() =>
+      _call<void>('testNativeCrash', null, () => host.testNativeCrash());
+
   Future<void> setUserIdentifier(String? identifier) => _call<void>(
     'setUserIdentifier',
     null,

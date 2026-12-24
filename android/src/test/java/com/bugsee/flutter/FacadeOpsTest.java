@@ -100,6 +100,11 @@ public class FacadeOpsTest {
         }
 
         @Override
+        public void testCrash() {
+            record("testCrash");
+        }
+
+        @Override
         public void setUserIdentifier(String identifier) {
             record("setUserIdentifier");
             userIdentifier = identifier;
@@ -337,6 +342,13 @@ public class FacadeOpsTest {
         assertEquals("x", all.get("a"));
         assertEquals(2.5, (Double) all.get("f"), 0.0);
         assertEquals(Arrays.asList("y", "z"), all.get("set"));
+    }
+
+    @Test
+    public void testNativeCrashReachesTheSdkOnce() throws Exception {
+        final FakeSdk sdk = new FakeSdk();
+        FacadeOps.testNativeCrash(sdk);
+        assertEquals(Arrays.asList("testCrash"), sdk.calls);
     }
 
     @Test
@@ -609,6 +621,7 @@ public class FacadeOpsTest {
             () -> FacadeOps.getAllAttributes(sdk),
             () -> FacadeOps.clearAttribute(sdk, "k"),
             () -> FacadeOps.clearAllAttributes(sdk),
+            () -> FacadeOps.testNativeCrash(sdk),
             () -> FacadeOps.setUserIdentifier(sdk, "u"),
             () -> FacadeOps.getUserIdentifier(sdk),
             () -> FacadeOps.trace(sdk, "t", 1),

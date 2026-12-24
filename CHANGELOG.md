@@ -18,7 +18,7 @@ This is NOT part of 10.0.0-beta.2 (already published): it moves under the next v
 * `Bugsee.deleteCollectedDataOnDevice({includingIntermediate, includingBundles})` deletes the data the SDK collected on the device and completes with the
   SDK's result. Destructive; the SDK must be stopped, otherwise a new `BugseeNotStoppedException` is thrown and nothing is deleted. At Android 7.7.0
   and iOS 7.2.0 both SDKs delete the recorded capture whatever the flags say; `includingIntermediate` adds the report snapshots and `includingBundles`
-  the finished report bundles (both default to false).
+  the finished report bundles (both default to false). Await the Future before `launch`: on Android a launch that starts first makes the deletion skip (the result is `false`).
 
 ### Features
 

@@ -87,8 +87,10 @@ abstract final class Bugsee {
 
   /// Deletes the data the SDK collected and stored on the device. **Destructive**, and the SDK must
   /// be stopped (`await Bugsee.stop()`): while it is launching, launched or stopping both SDKs
-  /// refuse and delete nothing, and this throws a [BugseeNotStoppedException]. A [launch] called
-  /// before the deletion has finished starts after it.
+  /// refuse and delete nothing, and this throws a [BugseeNotStoppedException]. Await the returned
+  /// Future before calling [launch]: on iOS a launch called during the deletion starts after it,
+  /// but on Android a launch that starts before the queued deletion runs makes it skip (nothing is
+  /// deleted, or with [includingBundles] the bundles are kept) and the result is `false`.
   ///
   /// Always deleted: the recorded capture (the rolling video, logs and events kept on disk). The same on both SDKs at the versions this plugin pins (Android 7.7.0, iOS
   /// 7.2.0); Android 7.3.1 and earlier did the same, so the old difference is only in what the

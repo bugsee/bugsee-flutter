@@ -95,7 +95,7 @@ long form of everything below), `doc/api-surface.md`, `doc/verification.md` (dev
 - **Device harness** (`scripts/device/`, not in CI): its guards are on by default and must stay so; a new check goes through `Run.guard` / `Run.expect`, a
   new parser in `scripts/device/core/` with a test that shows it failing (`test/device_harness_test.dart`). A NOT POSSIBLE scenario exits 2.
 - **Docs**: a doc claim about code (a name, default, limit, command, path) is checked against the code; `README.md`, `CHANGELOG.md` (the newest entry is
-  the pubspec version, or a `## Unreleased` entry above it that the release PR renames before tagging: `test/native_versions_test.dart`), `PLAN.md` and the pages in `doc/` change with the behaviour they describe.
+  the pubspec version: `test/native_versions_test.dart`), `PLAN.md` and the pages in `doc/` change with the behaviour they describe.
 
 - **Release and publishing** (`.github/workflows/release.yml`, `.github/CI.md` "Releases", PLAN.md "Release checklist"): ONLY a pushed tag `v<version>`
   publishes, core first, then the feedback package, over pub.dev's GitHub OIDC (no secret). The gate (read-only: tag on `main`, tag == both pubspecs

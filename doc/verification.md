@@ -520,6 +520,11 @@ simulator (iPhone 17 Pro); a fresh install per iOS run (`xcrun simctl uninstall`
    nothing). To measure it: run against `support/mock_api.py`, `Bugsee.upload` once launched, and look for the "while launching" line,
    event, trace and breadcrumb in the uploaded bundle. The row is in `doc/api-surface.md`. The window was seen on every run (the first or
    second launch on iOS, the first on Android).
+Commands of the recorded runs: Android `flutter test integration_test/launching_blackout_test.dart -d <emulator>`; iOS the same
+with `--dart-define=BUGSEE_ENDPOINT=http://localhost:8196` and `support/mock_api.py 8196` running (inferred from the asserts passing: without
+the stand-in the SDK stops itself and the test fails by design); `blackout_selfstop_test.dart` on iOS with the placeholder token and no
+`BUGSEE_ENDPOINT`.
+
 2. **Blackout across `stop`**. `startBlackout` while launched, `Bugsee.stop`, launch again: on both platforms the events are
    `BlackoutStarted, Stopping, BlackoutEnded, Stopped` (asserted: `BlackoutEnded` before `Stopped`, no `BlackoutStarted` in the second
    launch), `isBlackout` is `false` after the stop and after the second launch. The claim that the iOS SDK does not end a blackout on

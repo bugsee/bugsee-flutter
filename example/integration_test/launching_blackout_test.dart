@@ -2,6 +2,10 @@
 //
 //   cd example && flutter test integration_test/launching_blackout_test.dart -d <device>
 //
+// On iOS add the stand-in endpoint (python3 support/mock_api.py 8196 &), or the SDK refuses the
+// placeholder token and stops itself mid-test:
+//   --dart-define=BUGSEE_ENDPOINT=http://localhost:8196
+//
 // Two SDK behaviours other wrappers work around (issue #85), measured at the pins, on Android
 // and iOS with the same file:
 //
@@ -168,8 +172,9 @@ void main() {
     say('blackout: isBlackout after the second launch = $afterRelaunch');
     say('blackout: events through the second launch = $events');
 
-    // What users expect, and the wrapper guarantees: a stop ends the blackout, a later launch
-    // starts clear.
+    // What both SDKs do at the pins (measured, no wrapper code): an app-made stop ends the
+    // blackout and a later launch starts clear. A stop the SDK makes itself on iOS does not; see
+    // blackout_selfstop_test.dart.
     expect(throughStop, contains('BlackoutStarted'));
     expect(throughStop, contains('BlackoutEnded'), reason: 'stop ends it');
     expect(

@@ -173,7 +173,10 @@ void main() {
               'addBreadcrumb': Bugsee.addBreadcrumb(
                 BugseeBreadcrumb(category: 'c', message: 'while launching $id'),
               ),
-              'setAttribute': Bugsee.setAttribute('while.launching', 'kept'),
+              'setAttribute': Bugsee.setAttribute(
+                'while.launching',
+                'kept-$id',
+              ),
               'getAttribute': Bugsee.getAttribute('while.launching'),
             }.map(
               (k, v) => MapEntry(
@@ -208,7 +211,7 @@ void main() {
       if (sawLaunching) {
         expect(
           seen,
-          contains('getAttribute (launching) -> kept'),
+          contains('getAttribute (launching) -> kept-$windowId'),
           reason: 'the attribute store is not gated on the status',
         );
       }
@@ -227,7 +230,7 @@ void main() {
     );
     say('launching: addBreadcrumb once launched -> $crumb');
     expect(crumb, isTrue);
-    expect(await Bugsee.getAttribute('while.launching'), 'kept');
+    expect(await Bugsee.getAttribute('while.launching'), 'kept-$windowId');
     say('launching: platform=${android ? 'android' : 'ios'}');
 
     // What the SDK KEPT of the window batch, read from an uploaded bundle (bugsee-cocoa#227).

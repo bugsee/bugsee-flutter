@@ -66,7 +66,7 @@ long form of everything below), `doc/api-surface.md`, `doc/verification.md` (dev
   (auto-init and a second launch drop the options: answered `already-running`), marks an iOS stop before the main-queue hop, and answers the SDK
   callback once. `getHostLaunchOptions` differs per platform: documented, not normalised.
 - **Facade**: every call crosses the bridge once on the platform thread, with the SDK behind a seam; Dart validates, native defends again, failure
-  codes are repeated and compared by `test/facade_drift_test.dart`; the wrapper queues and gates nothing before `launch` (each SDK does what it does;
+  codes are repeated and compared by `test/facade_drift_test.dart`; the wrapper queues and gates nothing before `launch` (except `deleteCollectedDataOnDevice`, gated on a stopped SDK: Dart reads the status, so it crosses twice, and throws `BugseeNotStoppedException`; native answers `not-stopped`; each SDK does what it does;
   the table is in `doc/api-surface.md`: change table and docs together); an attribute the SDK dropped is only knowable by reading it back (keep the
   read-back). `test/public_api_test.dart` PINS the exported symbols and `Bugsee`'s members: adding API means editing that list in the same change.
 - **Network capture**: a chaining `HttpOverrides`; it must never change what the app sees or its timing, never throw into the app, never hold

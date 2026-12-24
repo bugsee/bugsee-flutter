@@ -53,6 +53,11 @@ static BugseeSeverityLevel DefaultBugSeverity(void) {
 - (void)clearAllAttributes {
   [Bugsee clearAllAttributes];
 }
+- (void)testCrash {
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [Bugsee testCrash];
+  });
+}
 - (void)setUserIdentifier:(NSString *)identifier {
   [Bugsee setUserIdentifier:identifier];
 }
@@ -346,6 +351,15 @@ static BOOL IsString(id v) {
     [sdk clearAllAttributes];
   } @catch (NSException *exception) {
     return SdkFailure(@"clearAllAttributes", exception);
+  }
+  return Ok(nil);
+}
+
++ (BGSFlutterFacadeResult *)testNativeCrashWithSdk:(id<BGSFlutterFacadeSDK>)sdk {
+  @try {
+    [sdk testCrash];
+  } @catch (NSException *exception) {
+    return SdkFailure(@"testNativeCrash", exception);
   }
   return Ok(nil);
 }

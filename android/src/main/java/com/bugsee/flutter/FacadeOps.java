@@ -76,6 +76,9 @@ final class FacadeOps {
 
         void clearAllAttributes();
 
+        /** The SDK's test crash; the real one throws from a later main-thread turn (see there). */
+        void testCrash();
+
         void setUserIdentifier(@Nullable String identifier);
 
         @Nullable
@@ -298,6 +301,21 @@ final class FacadeOps {
             sdk.clearAllAttributes();
         } catch (final RuntimeException e) {
             throw sdkError("clearAllAttributes", e);
+        }
+    }
+
+    /**
+     * Asks the SDK for its test crash. Nothing is validated: it takes no argument. The real SDK
+     * ({@link BugseeFacadeSdk}) schedules the throw and returns; the throw runs on a later
+     * main-looper turn, after the handler has returned and the reply has been sent, though the
+     * process may die before the reply reaches Dart. An exception that does come back here (a seam
+     * that throws at once) is the usual failure.
+     */
+    static void testNativeCrash(@NonNull final Sdk sdk) throws Failure {
+        try {
+            sdk.testCrash();
+        } catch (final RuntimeException e) {
+            throw sdkError("testNativeCrash", e);
         }
     }
 

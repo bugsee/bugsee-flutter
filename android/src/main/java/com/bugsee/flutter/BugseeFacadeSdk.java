@@ -1,5 +1,8 @@
 package com.bugsee.flutter;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -52,6 +55,16 @@ final class BugseeFacadeSdk implements FacadeOps.Sdk {
     @Override
     public void clearAllAttributes() {
         Bugsee.clearAllAttributes();
+    }
+
+    /**
+     * The SDK's test crash throws a RuntimeException. Thrown here it would run inside Pigeon's
+     * handler, which turns it into an error reply and the app would live. A fresh turn of the main
+     * looper has no catch around it: the exception is uncaught, which is the point.
+     */
+    @Override
+    public void testCrash() {
+        new Handler(Looper.getMainLooper()).post(Bugsee::testCrash);
     }
 
     @Override

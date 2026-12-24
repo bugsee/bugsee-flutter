@@ -271,6 +271,11 @@ void main() {
       },
     );
 
+    test('testNativeCrash crosses once, with no arguments', () async {
+      await Bugsee.testNativeCrash();
+      expect(native.calls, ['testNativeCrash()']);
+    });
+
     test('clearAttribute and clearAllAttributes cross', () async {
       await Bugsee.clearAttribute('a');
       await Bugsee.clearAllAttributes();
@@ -725,6 +730,7 @@ void main() {
         'getAllAttributes': Bugsee.getAllAttributes,
         'clearAttribute': () => Bugsee.clearAttribute('k'),
         'clearAllAttributes': Bugsee.clearAllAttributes,
+        'testNativeCrash': Bugsee.testNativeCrash,
         'setUserIdentifier': () => Bugsee.setUserIdentifier('u'),
         'getUserIdentifier': Bugsee.getUserIdentifier,
         'trace': () => Bugsee.trace('t', 1),
@@ -756,7 +762,7 @@ void main() {
         );
         native.failing.clear();
       }
-      expect(calls.keys.toSet(), hasLength(18));
+      expect(calls.keys.toSet(), hasLength(19));
     });
 
     test(

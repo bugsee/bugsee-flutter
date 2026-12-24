@@ -215,6 +215,7 @@ void main() {
         'getAllAttributes',
         'clearAttribute',
         'clearAllAttributes',
+        'testNativeCrash',
         'setUserIdentifier',
         'getUserIdentifier',
         'clearUserIdentifier',
@@ -260,7 +261,7 @@ void main() {
       });
     });
 
-    test('has no pause, resume, relaunch or test-crash shim', () {
+    test('has no pause, resume or relaunch shim, nor a bare testCrash', () {
       for (final banned in ['pause', 'resume', 'relaunch', 'testCrash']) {
         expect(members, isNot(contains(banned)), reason: banned);
       }

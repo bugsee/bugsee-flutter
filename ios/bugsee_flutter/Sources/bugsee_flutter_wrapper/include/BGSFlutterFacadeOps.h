@@ -11,6 +11,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSDictionary<NSString *, id> *)getAllAttributes;
 - (void)clearAttribute:(NSString *)name;
 - (void)clearAllAttributes;
+/// `+[Bugsee testCrash]`, which throws an NSException. The real one dispatches it to a later main
+/// queue turn so it is uncaught (inside the bridge call it would be caught or undefined).
+- (void)testCrash;
 - (void)setUserIdentifier:(nullable NSString *)identifier;
 - (nullable NSString *)getUserIdentifier;
 - (void)traceName:(NSString *)name value:(id)value;
@@ -87,6 +90,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (BGSFlutterFacadeResult *)getAllAttributesWithSdk:(id<BGSFlutterFacadeSDK>)sdk NS_SWIFT_NAME(getAllAttributes(sdk:));
 + (BGSFlutterFacadeResult *)clearAttributeWithSdk:(id<BGSFlutterFacadeSDK>)sdk name:(nullable NSString *)name NS_SWIFT_NAME(clearAttribute(sdk:name:));
 + (BGSFlutterFacadeResult *)clearAllAttributesWithSdk:(id<BGSFlutterFacadeSDK>)sdk NS_SWIFT_NAME(clearAllAttributes(sdk:));
++ (BGSFlutterFacadeResult *)testNativeCrashWithSdk:(id<BGSFlutterFacadeSDK>)sdk NS_SWIFT_NAME(testNativeCrash(sdk:));
 
 /// A stored value as the channel carries it (string, number, array of strings), or nil.
 + (nullable id)dartValueFromStored:(nullable id)stored;

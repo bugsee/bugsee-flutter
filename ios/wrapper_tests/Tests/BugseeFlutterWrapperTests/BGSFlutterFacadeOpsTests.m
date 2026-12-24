@@ -75,6 +75,9 @@
   [self record:@"clearAllAttributes"];
   [_attributes removeAllObjects];
 }
+- (void)testCrash {
+  [self record:@"testCrash"];
+}
 - (void)setUserIdentifier:(NSString *)identifier {
   [self record:@"setUserIdentifier"];
   _userIdentifier = identifier;
@@ -284,6 +287,11 @@
   XCTAssertEqual(_sdk.attributes.count, 0u);
 }
 
+- (void)testNativeCrashReachesTheSdkOnce {
+  XCTAssertFalse([BGSFlutterFacadeOps testNativeCrashWithSdk:_sdk].failed);
+  XCTAssertEqualObjects(_sdk.calls, (@[ @"testCrash" ]));
+}
+
 - (void)testAnSdkExceptionIsAFailureNeverAnEscapedException {
   // An NSException escaping into Swift is a crash, so every operation catches it.
   _sdk.throwsOn = [NSException exceptionWithName:@"BoomException" reason:@"secret user data" userInfo:nil];
@@ -293,6 +301,7 @@
     [BGSFlutterFacadeOps getAllAttributesWithSdk:_sdk],
     [BGSFlutterFacadeOps clearAttributeWithSdk:_sdk name:@"k"],
     [BGSFlutterFacadeOps clearAllAttributesWithSdk:_sdk],
+    [BGSFlutterFacadeOps testNativeCrashWithSdk:_sdk],
     [BGSFlutterFacadeOps setUserIdentifierWithSdk:_sdk identifier:@"u"],
     [BGSFlutterFacadeOps getUserIdentifierWithSdk:_sdk],
     [BGSFlutterFacadeOps traceWithSdk:_sdk name:@"t" value:@1],

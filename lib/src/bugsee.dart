@@ -171,6 +171,27 @@ abstract final class Bugsee {
   /// Removes every attribute.
   static Future<void> clearAllAttributes() => _runtime.clearAllAttributes();
 
+  // ---- Testing ----------------------------------------------------------------------------------
+
+  /// Crashes the app on purpose with the native SDK's own test crash (Android `Bugsee.testCrash()`,
+  /// iOS `+[Bugsee testCrash]`), so you can check that native crash capture works end to end.
+  ///
+  /// **The app terminates** right after the call (the native side throws an uncaught exception
+  /// from a later turn of the main thread). The returned future may never complete, so do not
+  /// rely on any code after `await Bugsee.testNativeCrash()`. The report is sent on the next
+  /// launch. Launch the SDK first and wait for [waitUntilLaunched] to return `true` (on iOS
+  /// `launch` can answer `deferred`), with crash detection on: without it the app still crashes
+  /// but there is nothing to record the crash. Call it from a debug or test build only.
+  ///
+  /// Android records the crash in any build. On iOS the crash is recorded only on a real device
+  /// with no debugger attached: stop `flutter run` (or detach), start the app from the home
+  /// screen, call this, then start it again and the report arrives on that following launch. On
+  /// the iOS simulator it is never recorded.
+  ///
+  /// This is a native crash; to test the Dart error handlers throw a Dart error instead.
+  /// A platform without the native SDK does nothing, like the other facade calls.
+  static Future<void> testNativeCrash() => _runtime.testNativeCrash();
+
   // ---- User identity ----------------------------------------------------------------------------
 
   /// Sets the identifier of the current user, attached to every report from now on and persisted

@@ -54,7 +54,8 @@ arguments for `event` and `trace`); this page follows the code.
 | (none) | `status`, `statusChanges`, `getStatus()`, `isLaunched()`, `waitUntilLaunched()`, `getLaunchOptions()`, `getHostLaunchOptions()`, `isBlackout()` |
 | `defaultHttpOverrides` | **removed**: `installNetworkCapture()` (chains to `HttpOverrides.current`) |
 | `setApplicationVersion(version)` | **removed**: the SDKs read the app version natively |
-| `testExceptionCrash()`, `testSignalCrash()` | **removed** (not a product feature) |
+| `testExceptionCrash()` | `testNativeCrash()` (see below) |
+| `testSignalCrash()` | **removed** (no replacement; `testNativeCrash()` throws an exception on both platforms) |
 
 ```dart
 // 9.x
@@ -134,6 +135,7 @@ Bugsee.setNetworkFilter((e) { e.headers.remove('authorization'); return e; });
 | `BugseeSeverityLevel` (`low`, `medium`, `high`, `critical`, `blocker`) | `ReportSeverity` (`veryLow` with the alias `low`, `medium`, `high`, `critical`, `blocker`; same values 1 to 5) |
 | `BugseeIssueType` | `ReportType` (`bug`, `crash`, `error`) |
 | `setAttachmentsCallback(BugseeAttachmentsCallback)` with `BugseeAttachment(name, filename, data)` | **removed**: `setReportHandler(BugseeReportHandler(...))` and `ReportProxy.addAttachment(path, ...)` / `addAttachmentBytes(bytes, ...)` |
+| `testExceptionCrash()` / `testSignalCrash()` | `testNativeCrash()`: one call, the SDK's own test crash (a thrown exception on both platforms; there is no signal variant). The app terminates and the report arrives on the next launch (iOS: only on a real device with no debugger attached, never from the simulator) |
 | (none) | `createReport()`, `ReportProxy` edits (summary, description, email, severity, labels, attributes, screenshot) |
 | `setLifecycleCallback(void Function(BugseeLifecycleEventType))` | `lifecycleEvents`, a `Stream<LifecycleEvent>` (`name` is the SDK's event name, `reportId` where it carries one); status changes are `statusChanges`. The 9.x enum members `resumed`/`paused` have no 7.x event |
 

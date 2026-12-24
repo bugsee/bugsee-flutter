@@ -3520,6 +3520,14 @@ public class Messages {
     void clearAttribute(@NonNull String name);
 
     void clearAllAttributes();
+    /**
+     * Crashes the app on purpose with the SDK's own test crash (Android `Bugsee.testCrash()`, iOS
+     * `+[Bugsee testCrash]`), so native crash capture can be checked end to end. Both SDKs do it by
+     * throwing; the real facade throws from a fresh main-thread turn, outside every catch, so the
+     * exception is uncaught (the Pigeon handler would otherwise turn it into a reply). The reply
+     * is sent before the crash. Needs no launched SDK (without one nothing records the crash).
+     */
+    void testNativeCrash();
     /** Null or empty clears (Android alone would store an empty string). */
     void setUserIdentifier(@Nullable String identifier);
     /** Null when none is set (an empty identifier reads as none). */
@@ -4681,6 +4689,27 @@ public class Messages {
                 ArrayList<Object> wrapped = new ArrayList<>();
                 try {
                   api.clearAllAttributes();
+                  wrapped.add(0, null);
+                }
+ catch (Throwable exception) {
+                  wrapped = wrapError(exception);
+                }
+                reply.reply(wrapped);
+              });
+        } else {
+          channel.setMessageHandler(null);
+        }
+      }
+      {
+        BasicMessageChannel<Object> channel =
+            new BasicMessageChannel<>(
+                binaryMessenger, "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.testNativeCrash" + messageChannelSuffix, getCodec());
+        if (api != null) {
+          channel.setMessageHandler(
+              (message, reply) -> {
+                ArrayList<Object> wrapped = new ArrayList<>();
+                try {
+                  api.testNativeCrash();
                   wrapped.add(0, null);
                 }
  catch (Throwable exception) {

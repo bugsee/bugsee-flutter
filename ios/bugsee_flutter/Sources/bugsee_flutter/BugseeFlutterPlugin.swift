@@ -248,6 +248,10 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
     _ = try unwrap(BGSFlutterFacadeOps.clearAllAttributes(sdk: facadeSdk))
   }
 
+  func testNativeCrash() throws {
+    _ = try unwrap(BGSFlutterFacadeOps.testNativeCrash(sdk: facadeSdk))
+  }
+
   func setUserIdentifier(identifier: String?) throws {
     _ = try unwrap(BGSFlutterFacadeOps.setUserIdentifier(sdk: facadeSdk, identifier: identifier))
   }

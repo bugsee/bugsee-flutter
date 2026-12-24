@@ -95,6 +95,23 @@ void main() {
       expect(NetworkWire.mechanism, fixture['mechanism']);
     });
 
+    test('the mechanism of an exchange the app reports is the fixture\'s, and both native suites pass it through', () {
+      expect(NetworkWire.manualMechanism, fixture['manualMechanism']);
+      expect(NetworkWire.manualMechanism, isNot(NetworkWire.mechanism));
+      // Native treats the mechanism as free text; its tests prove the new value crosses unchanged.
+      final literal = '"${fixture['manualMechanism']}"';
+      expect(
+        read('android/src/test/java/com/bugsee/flutter/NetworkOpsTest.java'),
+        contains(literal),
+      );
+      expect(
+        read(
+          'ios/wrapper_tests/Tests/BugseeFlutterWrapperTests/BGSFlutterNetworkOpsTests.m',
+        ),
+        contains('@$literal'),
+      );
+    });
+
     test('the filter timeout is the SDK\'s 10 seconds in the constant and in the public signature', () {
       expect(
         NetworkWire.defaultFilterTimeout,

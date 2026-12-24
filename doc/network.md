@@ -15,9 +15,9 @@ void main() {
 ```
 
 Public API (all on `Bugsee`, `doc/api-surface.md` has the rest): `installNetworkCapture()`,
-`uninstallNetworkCapture()`, `networkCaptureInstalled`, `setNetworkFilter(filter, {timeout})`, `networkFilter`,
-`networkCaptureStats`; `BugseeNetworkEvent`, `BugseeNetworkFilter`, `NetworkStage`, `NoBodyReason`,
-`NetworkCaptureStats`.
+`uninstallNetworkCapture()`, `networkCaptureInstalled`, `addNetworkEvent(exchange)`, `setNetworkFilter(filter, {timeout})`,
+`networkFilter`, `networkCaptureStats`; `BugseeNetworkEvent`, `BugseeNetworkExchange`, `BugseeNetworkFilter`, `NetworkStage`,
+`NoBodyReason`, `NetworkCaptureStats`.
 
 ## What the SDKs ship at the pins (the injection channel)
 
@@ -41,7 +41,9 @@ refinement and never writes for a wrapper that was replaced.
 
 **What "attributed to the wrapper" means for network events: nothing is stamped** (source attribution exists for
 `log` only), so an event is recognised by its `mechanism` field, `dart:io` (`network.json` `mechanism`; the SDKs'
-own are `URLSession`, `okhttp`, ...). The channel's advantage here is the lifetime guarantee above, not a label.
+own are `URLSession`, `okhttp`, ...). The channel's advantage here is the lifetime guarantee above, not a label. An exchange
+the app reports itself (`Bugsee.addNetworkEvent`, below) carries `mechanism: manual` (`manualMechanism` in
+`test/fixtures/network_wire.json`; native passes the string through, both native suites test it).
 
 ## Data flow
 
@@ -112,6 +114,50 @@ One exchange is several entries sharing an id (`reporting/bundle/network.md`):
 * iOS spells `abort` `cancel` (`BugseeNetworkEventCancel`); native maps it.
 * iOS has one error text and no `statusText`; Android stores both texts and the reason phrase.
 
+### Reporting an exchange yourself: `Bugsee.addNetworkEvent`
+
+For a stack neither this capture (`dart:io`) nor the SDK's own interception records (`cupertino_http`, `cronet_http`
+used through a client that bypasses it, gRPC, a WebSocket handshake, a platform channel), the app describes the finished
+exchange with a `BugseeNetworkExchange` (`method`, `url`, optional `requestHeaders`/`requestBody`, then EITHER a
+`statusCode` with optional `responseHeaders`/`responseBody` OR an `error` text, `startTime`, `duration`) and calls
+`await Bugsee.addNetworkEvent(exchange)`:
+
+```dart
+final started = DateTime.now();
+final response = await client.get(uri);               // a cupertino_http / cronet_http client
+await Bugsee.addNetworkEvent(BugseeNetworkExchange(
+  method: 'GET', url: uri.toString(),
+  statusCode: response.statusCode, responseHeaders: response.headers, responseBody: response.body,
+  startTime: started, duration: DateTime.now().difference(started),
+));
+```
+
+* It is the SAME pipeline: the exchange becomes a `before` event (method, URL, request headers and body) and a `complete`
+  event (status, response headers and body, `timings.total` from `duration`) or an `error` event (the text, as short and
+  long error). They share one id, are queued together or not at all (a full queue never splits an exchange), go through
+  the Dart filter (`setNetworkFilter`, fail closed, sees each stage), the bounded queue and batches, and are submitted with
+  `requiresFiltering = true`. URL userinfo and fragments are removed, URL-valued headers lose their query values and
+  error texts are scrubbed (`url_redaction.dart`), header names are lower-cased.
+* **Bodies are text** and follow `capture.network.body-size-limit` (capped at 2 MiB): a longer one is dropped, not cut
+  (`size_too_large`, the size still reported). The content-type rules of the captured traffic do not apply (the app gives
+  text), so `capture.network.body-without-type` is not consulted. The whole text is held until the event is queued: the
+  app already holds it.
+* It works with or without `installNetworkCapture()`: the first call reads the SDK's status and options and keeps them
+  current from the status events, also after an uninstall (a call in flight when a status change arrives waits for the new
+  read).
+* The `Future<bool>` is `true` when the pipeline took it (the SDK is `launched`, `capture.network` is on, the host is not
+  Bugsee's own, the queue had room) and `false` otherwise, or on a platform with no SDK. It is "accepted", not "recorded":
+  the filter or the SDK may still drop it, and `networkCaptureStats` counts what happens next (two events per exchange).
+* A clearly invalid exchange is a `BugseeArgumentException` (the facade's own error, which never carries the value): an
+  empty or non-token method, a URL without scheme and host, neither or both of `statusCode` and `error`, a status outside
+  100 to 599, response fields next to an `error`, a negative `duration`. Anything else never throws. From a background
+  isolate it is a `BugseeException`, as for `installNetworkCapture`.
+* `startTime`/`duration` become the events' age (`before` at the start, the second event at start + duration; a start in
+  the future is now; an age over an hour is stamped as an hour, as for every event). Without `startTime` the exchange
+  ended now.
+* It does not deduplicate: an exchange the `dart:io` capture already records (or the SDK's own interception) appears twice
+  if also reported here.
+
 ### Bodies
 
 Bodies follow the SDK's own rules, which Dart applies **before copying anything**, so memory is bounded by the limit
@@ -142,7 +188,7 @@ and a binary body is counted and never copied:
   pipeline drops what the SDK no longer accepts when it hands it over);
 * **Bugsee's own traffic**: any host `bugsee.com` or below, and the host of the configured `endpoint`;
 * the frames of a WebSocket (below), a request made in another isolate, a request made through a stack that is not
-  `dart:io`.
+  `dart:io` (unless the app reports it with `Bugsee.addNetworkEvent`, above).
 
 ## Privacy
 

@@ -8,6 +8,7 @@ import '../launch.dart' show BugseeException;
 import '../status.dart';
 import 'http_capture.dart';
 import 'network_event.dart';
+import 'network_exchange.dart';
 import 'network_pipeline.dart';
 import 'network_policy.dart';
 
@@ -51,6 +52,12 @@ final class NetworkCaptureService {
   StreamSubscription<BugseeStatus>? _statusSubscription;
   int _generation = 0;
   bool _warnedUnsupported = false;
+  bool _warnedManualUnsupported = false;
+
+  /// `Bugsee.addNetworkEvent` was used: the policy is kept current whether or not the capture is
+  /// installed (and stays so after an uninstall).
+  bool _manual = false;
+  Future<void>? _refreshing;
 
   /// The policy in force (for tests and diagnostics).
   NetworkPolicy get policy => _policy;
@@ -98,14 +105,63 @@ final class NetworkCaptureService {
     // uninstall the policy may be stale (the SDK stopped meanwhile), and a request opened before
     // the read completes would be recorded only to be refused by the SDK's own gate.
     _policy = _policy.notAccepting();
-    _statusSubscription ??= _statuses().listen((status) {
+    _listenToStatus();
+    unawaited(refreshPolicy());
+    return true;
+  }
+
+  void _listenToStatus() {
+    if (_statusSubscription != null) return;
+    _statusSubscription = _statuses().listen((status) {
       // A stop takes effect at once; a launch is believed only once the options are read.
       if (status != BugseeStatus.launched) _policy = _policy.notAccepting();
       unawaited(refreshPolicy());
     }, onError: (Object _) {});
     _ensureAttached();
-    unawaited(refreshPolicy());
-    return true;
+  }
+
+  /// Reports an exchange the app observed itself (`Bugsee.addNetworkEvent`). Throws
+  /// [BugseeArgumentException] for a clearly invalid one; otherwise never throws. Completes with
+  /// whether the pipeline took it (the SDK is launched, `capture.network` is on, the URL is not
+  /// Bugsee's own, the queue had room); the filter may still drop it afterwards.
+  Future<bool> addExchange(BugseeNetworkExchange exchange) async {
+    final uri = validateExchange(exchange);
+    try {
+      if (!_supported()) {
+        if (!_warnedManualUnsupported) {
+          _warnedManualUnsupported = true;
+          _warn(
+            'Bugsee.addNetworkEvent works on Android and iOS only; the exchange was dropped',
+          );
+        }
+        return false;
+      }
+      if (!_manual) {
+        _manual = true;
+        _listenToStatus();
+        if (!installed) unawaited(refreshPolicy());
+      }
+      // A read in flight (the first one, or one a status change started) is waited for: the
+      // answer must be about the SDK as it is now. A newer one may follow the one just awaited.
+      Future<void>? pending;
+      while ((pending = _refreshing) != null) {
+        await pending;
+        if (identical(_refreshing, pending)) _refreshing = null;
+      }
+      final policy = _policy;
+      if (!policy.accepting || policy.isOwnTraffic(uri)) return false;
+      final events = exchangeEvents(
+        exchange,
+        uri,
+        id: controller.nextId(),
+        policy: policy,
+        now: DateTime.now(),
+        nowMicros: monotonicMicros(),
+      );
+      return pipeline.submitAll(events, mechanism: NetworkWire.manualMechanism);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Stops capturing. Restores the overrides that were in place before, when this capture is still
@@ -126,21 +182,31 @@ final class NetworkCaptureService {
     _overrides = null;
     final sub = _statusSubscription;
     _statusSubscription = null;
-    if (sub != null) unawaited(sub.cancel());
+    // `addNetworkEvent` needs the status and the policy with no capture installed.
+    if (_manual) {
+      _statusSubscription = sub;
+      unawaited(refreshPolicy());
+    } else if (sub != null) {
+      unawaited(sub.cancel());
+    }
   }
 
   /// Reads the SDK's status and options again. A newer call supersedes an older one still in
   /// flight; a failure to read leaves nothing accepted (fail closed).
-  Future<void> refreshPolicy() async {
-    if (!installed) return;
+  Future<void> refreshPolicy() {
+    if (!installed && !_manual) return Future<void>.value();
     final generation = ++_generation;
+    return _refreshing = _read(generation);
+  }
+
+  Future<void> _read(int generation) async {
     NetworkPolicy next;
     try {
       next = await _loadPolicy();
     } catch (_) {
       next = _policy.notAccepting();
     }
-    if (generation == _generation && installed) _policy = next;
+    if (generation == _generation && (installed || _manual)) _policy = next;
   }
 
   void setFilter(BugseeNetworkFilter? filter, Duration timeout) {

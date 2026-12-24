@@ -227,6 +227,17 @@ public class NetworkOpsTest {
     }
 
     @Test
+    public void theManualMechanismOfAnExchangeTheAppReportsCrossesUnchanged() {
+        final FakeSdk sdk = new FakeSdk();
+        final Messages.NetworkEventMessage m = new Messages.NetworkEventMessage.Builder()
+                .setId("m-1").setStage("before").setMechanism("manual").setMethod("POST")
+                .setUrl("https://example.com/Svc/Call").setAgeMs(5L).setSize(0L).setStatusCode(0L)
+                .build();
+        assertEquals(NetworkOps.Outcome.HANDED, NetworkOps.add(sdk, m));
+        assertEquals("manual", sdk.submitted.get(0).mechanism);
+    }
+
+    @Test
     public void noBodyMeansNoByteSizeAndTheReasonIsTheSdksOwnConstant() {
         final FakeSdk sdk = new FakeSdk();
         final Messages.NetworkEventMessage m = new Messages.NetworkEventMessage.Builder()

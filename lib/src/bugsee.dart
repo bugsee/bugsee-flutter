@@ -14,6 +14,7 @@ import 'launch.dart';
 import 'lifecycle_event.dart';
 import 'logs/log_event.dart';
 import 'network/network_event.dart';
+import 'network/network_exchange.dart';
 import 'network/network_pipeline.dart' show NetworkCaptureStats;
 import 'options/bugsee_options.g.dart';
 import 'report/created_report.dart';
@@ -446,7 +447,8 @@ abstract final class Bugsee {
   /// made before this call by code that keeps it (a static `HttpClient`, the first `WebSocket`),
   /// an app that replaces `HttpOverrides` without chaining to the current ones, and a zone that
   /// scopes its own overrides are not captured. Native networking plugins (`cronet_http`,
-  /// `cupertino_http`, a WebView) are captured by the SDK's own interception instead.
+  /// `cupertino_http`, a WebView) are captured by the SDK's own interception instead; an exchange
+  /// of a stack nothing records can be reported with [addNetworkEvent].
   ///
   /// Throws a [BugseeException] when called from a background isolate.
   static bool installNetworkCapture() => _runtime.installNetworkCapture();
@@ -456,6 +458,54 @@ abstract final class Bugsee {
   /// without recording. Clients already created stop recording too, and so does an exchange in flight (its response is no longer recorded). Events already queued are
   /// still submitted to the SDK (unless it is no longer launched). [installNetworkCapture] starts it again.
   static void uninstallNetworkCapture() => _runtime.uninstallNetworkCapture();
+
+  /// Reports one network exchange the app observed itself, for a stack the automatic capture
+  /// cannot see (`cupertino_http` or `cronet_http` where the SDK's interception does not reach them,
+  /// gRPC, a WebSocket handshake). Completes with
+  /// `true` when it was accepted into the same pipeline [installNetworkCapture] feeds, `false`
+  /// when it was not: the SDK is not `launched`, `capture.network` is off, the URL is Bugsee's own
+  /// (`bugsee.com` and below, the configured `endpoint`), the queue is full, or the platform has
+  /// no SDK. Accepted is not recorded: the filter may still drop it.
+  ///
+  /// ```dart
+  /// final started = DateTime.now();
+  /// try {
+  ///   final response = await cupertinoClient.get(uri);
+  ///   Bugsee.addNetworkEvent(BugseeNetworkExchange(
+  ///     method: 'GET',
+  ///     url: uri.toString(),
+  ///     statusCode: response.statusCode,
+  ///     responseHeaders: response.headers,
+  ///     responseBody: response.body,
+  ///     startTime: started,
+  ///     duration: DateTime.now().difference(started),
+  ///   ));
+  /// } on Exception catch (e) {
+  ///   Bugsee.addNetworkEvent(BugseeNetworkExchange(
+  ///     method: 'GET',
+  ///     url: uri.toString(),
+  ///     error: '$e',
+  ///     startTime: started,
+  ///     duration: DateTime.now().difference(started),
+  ///   ));
+  ///   rethrow;
+  /// }
+  /// ```
+  ///
+  /// It goes through everything a captured exchange does: the filter ([setNetworkFilter], which
+  /// fails closed), the launched and `capture.network` gate, the bounded queue, the SDK's own
+  /// sanitizer (events always require filtering), userinfo and fragment removal in URLs, query
+  /// redaction in URL-valued headers, and `capture.network.body-size-limit` (a longer body is
+  /// dropped, not cut). It works whether or not [installNetworkCapture] was called. The SDK is told
+  /// the mechanism is `manual`. Do not report an exchange the capture already records (a
+  /// `dart:io` request), or it appears twice.
+  ///
+  /// Throws a [BugseeArgumentException] for a clearly invalid exchange (an empty method, a URL
+  /// without scheme and host, neither or both of a status code and an error, a status outside
+  /// 100 to 599, a negative duration); it never carries the offending value. Never throws
+  /// otherwise.
+  static Future<bool> addNetworkEvent(BugseeNetworkExchange exchange) =>
+      _runtime.addNetworkEvent(exchange);
 
   /// Whether [installNetworkCapture] was called and not undone.
   static bool get networkCaptureInstalled => _runtime.networkCaptureInstalled;

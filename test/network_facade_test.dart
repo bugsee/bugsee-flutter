@@ -412,6 +412,318 @@ void main() {
       expect(Bugsee.networkCaptureStats.refusedByNative, 2);
     });
   });
+  group('Bugsee.addNetworkEvent', () {
+    BugseeNetworkExchange ok({
+      String url = 'https://api.example.com/v1/items?token=abc#frag',
+      int? statusCode = 200,
+      String? error,
+      String? responseBody = '{"ok":true}',
+      Map<String, String> responseHeaders = const {
+        'Content-Type': 'application/json',
+      },
+      String? requestBody = '{"q":1}',
+      DateTime? startTime,
+      Duration duration = const Duration(milliseconds: 250),
+    }) => BugseeNetworkExchange(
+      method: 'post',
+      url: url,
+      requestHeaders: const {'Accept': 'a', 'ACCEPT': 'b'},
+      requestBody: requestBody,
+      statusCode: statusCode,
+      responseHeaders: error == null ? responseHeaders : const {},
+      responseBody: error == null ? responseBody : null,
+      error: error,
+      startTime: startTime,
+      duration: duration,
+    );
+
+    test(
+      'works with no capture installed: before and complete, labelled manual',
+      () async {
+        expect(Bugsee.networkCaptureInstalled, isFalse);
+        expect(await Bugsee.addNetworkEvent(ok()), isTrue);
+        await runtime.network.pipeline.flush();
+        expect(host.sent.map((m) => m.stage), ['before', 'complete']);
+        final before = host.sent[0];
+        final complete = host.sent[1];
+        expect(before.id, complete.id);
+        expect({before.mechanism, complete.mechanism}, {'manual'});
+        expect(before.method, 'POST');
+        // The fragment is gone; the query is the SDK sanitizer's business.
+        expect(before.url, 'https://api.example.com/v1/items?token=abc');
+        expect(before.headers, {'accept': 'a, b'});
+        expect(before.body, '{"q":1}');
+        expect(before.size, 7);
+        expect(complete.statusCode, 200);
+        expect(complete.body, '{"ok":true}');
+        expect(complete.headers, {'content-type': 'application/json'});
+        expect(complete.timings, {'total': 250.0});
+        expect(Bugsee.networkCaptureStats.submittedToSdk, 2);
+      },
+    );
+
+    test(
+      'an error exchange is before and error, with no response fields',
+      () async {
+        expect(
+          await Bugsee.addNetworkEvent(
+            ok(
+              statusCode: null,
+              error: 'SocketException: refused http://u:p@h/x?k=v',
+            ),
+          ),
+          isTrue,
+        );
+        await runtime.network.pipeline.flush();
+        expect(host.sent.map((m) => m.stage), ['before', 'error']);
+        final error = host.sent[1];
+        expect(error.errorShortMessage, isNot(contains('u:p@')));
+        expect(error.errorShortMessage, isNot(contains('k=v')));
+        expect(error.statusCode, 0);
+      },
+    );
+
+    test('the age says when it happened', () async {
+      final started = DateTime.now().subtract(const Duration(seconds: 5));
+      await Bugsee.addNetworkEvent(
+        ok(startTime: started, duration: const Duration(seconds: 2)),
+      );
+      await runtime.network.pipeline.flush();
+      expect(host.sent[0].ageMs, inInclusiveRange(4900, 6000));
+      expect(host.sent[1].ageMs, inInclusiveRange(2900, 4000));
+    });
+
+    test('a start in the future is clamped to now', () async {
+      await Bugsee.addNetworkEvent(
+        ok(
+          startTime: DateTime.now().add(const Duration(hours: 1)),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+      await runtime.network.pipeline.flush();
+      expect(host.sent.map((m) => m.ageMs), everyElement(lessThan(1000)));
+    });
+
+    test('is false until the SDK is launched, and true after', () async {
+      host.statusName = 'stopped';
+      expect(await Bugsee.addNetworkEvent(ok()), isFalse);
+      expect(host.sent, isEmpty);
+      host.statusName = 'launched';
+      runtime.bridge.onLifecycleEvent(LifecycleEventMessage(name: 'Launched'));
+      await settle();
+      expect(await Bugsee.addNetworkEvent(ok()), isTrue);
+    });
+
+    test('is false after a stop, and with capture.network off', () async {
+      expect(await Bugsee.addNetworkEvent(ok()), isTrue);
+      await runtime.network.pipeline.flush();
+      host.statusName = 'stopped';
+      runtime.bridge.onLifecycleEvent(LifecycleEventMessage(name: 'Stopped'));
+      await settle();
+      expect(await Bugsee.addNetworkEvent(ok()), isFalse);
+    });
+
+    test('is false with capture.network off', () async {
+      host.options = {'com.bugsee.option.capture.network': false};
+      expect(await Bugsee.addNetworkEvent(ok()), isFalse);
+      expect(host.sent, isEmpty);
+    });
+
+    test('never Bugsee\'s own hosts', () async {
+      expect(
+        await Bugsee.addNetworkEvent(ok(url: 'https://api.bugsee.com/x')),
+        isFalse,
+      );
+      host.options = {
+        'com.bugsee.option.\$\$ENDPOINT': 'https://collector.example.org',
+      };
+      runtime.bridge.onLifecycleEvent(LifecycleEventMessage(name: 'Launched'));
+      await settle();
+      expect(
+        await Bugsee.addNetworkEvent(
+          ok(url: 'https://collector.example.org/up'),
+        ),
+        isFalse,
+      );
+      expect(
+        await Bugsee.addNetworkEvent(ok(url: 'https://other.example.org/up')),
+        isTrue,
+      );
+    });
+
+    test(
+      'the Dart filter sees it and a failing filter drops it (fail closed)',
+      () async {
+        final seen = <String>[];
+        Bugsee.setNetworkFilter((e) {
+          seen.add('${e.stage.name} ${e.url}');
+          e.headers.remove('accept');
+          return e;
+        });
+        await Bugsee.addNetworkEvent(ok());
+        await runtime.network.pipeline.flush();
+        expect(seen, hasLength(2));
+        expect(host.sent[0].headers, isEmpty);
+
+        host.batches.clear();
+        Bugsee.setNetworkFilter((e) => throw StateError('no'));
+        expect(
+          await Bugsee.addNetworkEvent(ok()),
+          isTrue,
+        ); // accepted, then dropped by the filter
+        await runtime.network.pipeline.flush();
+        expect(host.sent, isEmpty);
+        expect(Bugsee.networkCaptureStats.filterFailures, 2);
+      },
+    );
+
+    test('a body over the limit is dropped, not cut, and says why', () async {
+      host.options = {'com.bugsee.option.capture.network.body-size-limit': 10};
+      await Bugsee.addNetworkEvent(
+        ok(responseBody: 'x' * 11, requestBody: 'y' * 10),
+      );
+      await runtime.network.pipeline.flush();
+      expect(host.sent[0].body, 'y' * 10);
+      expect(host.sent[1].body, isNull);
+      expect(host.sent[1].noBodyReason, 'size_too_large');
+      expect(host.sent[1].size, 11);
+    });
+
+    test('URL-valued headers are redacted and userinfo is stripped', () async {
+      await Bugsee.addNetworkEvent(
+        BugseeNetworkExchange(
+          method: 'GET',
+          url: 'https://user:secret@api.example.com/a',
+          statusCode: 302,
+          responseHeaders: const {
+            'Location': 'https://x.example.com/cb?code=abc',
+          },
+        ),
+      );
+      await runtime.network.pipeline.flush();
+      expect(host.sent[0].url, 'https://api.example.com/a');
+      expect(host.sent[1].headers, {
+        'location': 'https://x.example.com/cb?code=<redacted>',
+      });
+    });
+
+    test('works alongside the capture, and survives an uninstall', () async {
+      Bugsee.installNetworkCapture();
+      await settle();
+      expect(await Bugsee.addNetworkEvent(ok()), isTrue);
+      Bugsee.uninstallNetworkCapture();
+      await settle();
+      expect(await Bugsee.addNetworkEvent(ok()), isTrue);
+      await runtime.network.pipeline.flush();
+      expect(host.sent.where((m) => m.mechanism == 'manual'), hasLength(4));
+    });
+
+    test('a failed read of the SDK accepts nothing', () async {
+      host.optionsGate = null;
+      host.statusName = 'stopped';
+      expect(await Bugsee.addNetworkEvent(ok()), isFalse);
+    });
+
+    test('clearly invalid arguments are a BugseeArgumentException that never carries the value', () async {
+      Future<void> bad(BugseeNetworkExchange e, String argument) async {
+        try {
+          await Bugsee.addNetworkEvent(e);
+          fail('expected a BugseeArgumentException');
+        } on BugseeArgumentException catch (error) {
+          expect(error.argument, argument);
+          expect(error.toString(), isNot(contains('secret')));
+        }
+      }
+
+      await bad(
+        BugseeNetworkExchange(method: ' ', url: 'https://h/', statusCode: 200),
+        'method',
+      );
+      await bad(
+        BugseeNetworkExchange(
+          method: 'G ET',
+          url: 'https://h/',
+          statusCode: 200,
+        ),
+        'method',
+      );
+      await bad(
+        BugseeNetworkExchange(
+          method: 'GET',
+          url: 'not a url secret',
+          statusCode: 200,
+        ),
+        'url',
+      );
+      await bad(
+        BugseeNetworkExchange(
+          method: 'GET',
+          url: '/relative/secret',
+          statusCode: 200,
+        ),
+        'url',
+      );
+      await bad(
+        BugseeNetworkExchange(method: 'GET', url: 'https://h/'),
+        'statusCode',
+      );
+      await bad(
+        BugseeNetworkExchange(
+          method: 'GET',
+          url: 'https://h/',
+          statusCode: 200,
+          error: 'x',
+        ),
+        'statusCode',
+      );
+      await bad(
+        BugseeNetworkExchange(method: 'GET', url: 'https://h/', statusCode: 99),
+        'statusCode',
+      );
+      await bad(
+        BugseeNetworkExchange(
+          method: 'GET',
+          url: 'https://h/',
+          statusCode: 600,
+        ),
+        'statusCode',
+      );
+      await bad(
+        BugseeNetworkExchange(method: 'GET', url: 'https://h/', error: ' '),
+        'error',
+      );
+      await bad(
+        BugseeNetworkExchange(
+          method: 'GET',
+          url: 'https://h/',
+          error: 'x',
+          responseBody: 'b',
+        ),
+        'responseBody',
+      );
+      await bad(
+        BugseeNetworkExchange(
+          method: 'GET',
+          url: 'https://h/',
+          statusCode: 200,
+          duration: const Duration(seconds: -1),
+        ),
+        'duration',
+      );
+      expect(host.sent, isEmpty);
+    });
+
+    test('a platform with no SDK answers false, a background isolate is a BugseeException', () async {
+      platform = null;
+      expect(await Bugsee.addNetworkEvent(ok()), isFalse);
+      expect(warnings, hasLength(1));
+      binding = false;
+      await expectLater(
+        Bugsee.addNetworkEvent(ok()),
+        throwsA(isA<BugseeException>()),
+      );
+    });
+  });
 }
 
 class _Marker extends HttpOverrides {}

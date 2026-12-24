@@ -79,9 +79,13 @@ final class BugseeNetworkEvent {
     this.errorDescription,
     this.redirectedFrom,
     this.timings,
+    @internal DateTime? time,
+    @internal int? monotonicUs,
   }) : headers = headers ?? <String, String>{},
-       time = DateTime.now(),
-       monotonicUs = monotonicMicros();
+       // The two clock readings are "now" unless the exchange happened earlier (an exchange the
+       // app reports after the fact, `Bugsee.addNetworkEvent`).
+       time = time ?? DateTime.now(),
+       monotonicUs = monotonicUs ?? monotonicMicros();
 
   /// Shared by every stage of one request. Never changes.
   final String id;

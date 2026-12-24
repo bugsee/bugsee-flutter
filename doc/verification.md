@@ -578,7 +578,7 @@ For follow-up (SDK or environment, not fixed here):
   SDK dropped its copy. The harness reads both places.
 * **iOS keeps a blackout set across an SDK-made stop** (section 12: the placeholder token is refused after launch, events `BlackoutStarted, Stopping, Stopped`,
   `isBlackout` stays `true`); an app-made stop ends it on both platforms. No wrapper change (decision in section 12).
-* **Android 7.7.0: a trace made while the SDK is launching, or after, is not in the uploaded bundle** (section 12; no `traces.user` entry). Not investigated.
+* **Android 7.7.0: a trace made while the SDK is launching is not in the uploaded bundle** (section 12; no `traces.user` entry; after launch not measured). Not investigated.
 * `adb root` works on the `google_apis` emulator image and not on Play Store images: release builds can only be inspected on the former.
 * Status after a hot restart: the new isolate's synchronous `Bugsee.status` is `launched` two seconds after its `main()` (printed as
   `status-sync`), because the plugin replays the latest status when the isolate attaches; the app's own `lifecycleEvents`/`statusChanges`

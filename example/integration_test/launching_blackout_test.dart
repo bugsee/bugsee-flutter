@@ -2,8 +2,9 @@
 //
 //   cd example && flutter test integration_test/launching_blackout_test.dart -d <device>
 //
-// On iOS add the stand-in endpoint (python3 support/mock_api.py 8196 &), or the SDK refuses the
-// placeholder token and stops itself mid-test (on Android use http://10.0.2.2:8196):
+// The stand-in endpoint is required on both platforms (the uploaded bundle is what the test
+// asserts; on iOS the SDK also refuses the placeholder token and stops itself mid-test without
+// it). On Android use http://10.0.2.2:8196, on the iOS simulator http://localhost:8196:
 //   ISSUE_OK=1 UPLOAD_STATUS=503 python3 support/mock_api.py 8196 /tmp/mock.log
 //   --dart-define=BUGSEE_ENDPOINT=http://localhost:8196
 //

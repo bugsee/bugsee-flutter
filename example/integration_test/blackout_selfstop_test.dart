@@ -61,6 +61,9 @@ void main() {
       '${await Bugsee.isBlackout()}',
     );
     await Bugsee.endBlackout();
+    final afterEnd = await Bugsee.isBlackout();
+    say('selfstop: isBlackout after endBlackout (stopped) = $afterEnd');
+    expect(afterEnd, isFalse, reason: docs);
     if (await Bugsee.getStatus() != BugseeStatus.stopped) await Bugsee.stop();
     await sub.cancel();
   });

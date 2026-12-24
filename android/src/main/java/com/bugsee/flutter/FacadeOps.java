@@ -306,8 +306,8 @@ final class FacadeOps {
 
     /**
      * Asks the SDK for its test crash. Nothing is validated: it takes no argument. The real SDK
-     * ({@link BugseeFacadeSdk}) schedules the throw and returns, so the reply reaches Dart before
-     * the app dies; an exception that does come back here (a seam that throws at once) is the
+     * ({@link BugseeFacadeSdk}) schedules the throw and returns; the reply is sent before the
+     * throw is scheduled but may not reach Dart before the process dies; an exception that does come back here (a seam that throws at once) is the
      * usual failure.
      */
     static void testNativeCrash(@NonNull final Sdk sdk) throws Failure {

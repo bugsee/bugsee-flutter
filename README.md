@@ -232,6 +232,8 @@ reports instead (why error is the default: doc/exceptions.md). For readable stac
 
 To check that native crash capture works end to end, call `Bugsee.testNativeCrash()` (the SDK's own test crash) after launch:
 **the app terminates** and the report is sent on the next launch. Use it in a debug or test build only.
+Android records the crash in any build. On iOS it is recorded only on a real device with no debugger attached (stop `flutter run`, start
+the app from the home screen, call it, then launch again for the report); on the iOS simulator it is never recorded.
 
 ### Network ([doc/network.md](doc/network.md))
 

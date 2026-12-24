@@ -181,6 +181,12 @@ abstract final class Bugsee {
   /// rely on any code after `await Bugsee.testNativeCrash()`. The report is sent on the next
   /// launch. Launch the SDK first (and let it reach `launched`): without it the app still
   /// crashes but there is nothing to record the crash. Call it from a debug or test build only.
+  ///
+  /// Android records the crash in any build. On iOS the crash is recorded only on a real device
+  /// with no debugger attached: stop `flutter run` (or detach), start the app from the home
+  /// screen, call this, then start it again and the report arrives on that following launch. On
+  /// the iOS simulator it is never recorded.
+  ///
   /// This is a native crash; to test the Dart error handlers throw a Dart error instead.
   /// A platform without the native SDK does nothing, like the other facade calls.
   static Future<void> testNativeCrash() => _runtime.testNativeCrash();

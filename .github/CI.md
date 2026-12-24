@@ -167,7 +167,7 @@ tag"), so a release is **one workflow, one button, two runs**:
 
 1. Actions, `release`, Run workflow from `main`, `dryRun` unticked: the whole `gate` (below), then the `tag` job (after the `release-tag` approval)
    creates the tag with a GitHub App token. With `dryRun` ticked (the default) the run is a rehearsal: the `gate` only, from any branch.
-2. That tag push starts `release.yml` again: the `gate` on the tagged commit, then the publish jobs (each after its `pub.dev` approval).
+2. That tag push starts `release.yml` again: the `gate` on the tagged commit, then the publish jobs, with no further approval.
 
 The run that creates the tag cannot publish (it was not triggered by a tag push), and a tag pushed with the workflow's `GITHUB_TOKEN` would start no
 second run, hence the App. The full gate runs BEFORE the tag exists, so a release that cannot publish (a failed dry run, archive check or pana score)
@@ -190,12 +190,13 @@ never leaves a tag behind (only an admin can delete one). A tag pushed by hand s
   holds `id-token: write`, needs `gate`, and publishes in a step that runs on a tag push only; `id-token: write` appears nowhere else but the `update-sdk-metadata` job, which must need `publish-core`, run on a tag push only in `environment: sdk-metadata`, hold exactly `id-token: write`, have no `run` step, checkout or secret, and pin the action by full SHA (mutation
   tests show each break failing); the gate repeats `ci.yml`'s format and codegen commands. `test/release_scripts_test.dart` runs both scripts
   (the pub.dev one against a local server). `scripts/pub_dev_status.sh` treats anything but 200/404 as an error, never as "not there".
-- **Approvals.** A release is three approvals: `release-tag`, then `pub.dev` for `publish-core`,
-  then `pub.dev` again for `publish-feedback` (the two jobs run one after the other, and each waits for its own approval; approving only the first
-  publishes the core and leaves the feedback package pending: approve it, or reject it and publish it later by hand). While the feedback package is not
-  on pub.dev yet, its job still needs the approval before it can report that it skips. `sdk-metadata` has no reviewers.
-  **Self-review** is allowed on `release-tag` and `pub.dev` (`prevent_self_review: false`, the setting of 2026-12): with two maintainers, one can
-  dispatch and approve. Turning on "Prevent self-review" on both makes every release need the other maintainer: a choice for the owner, not a default.
+- **Approvals.** A release is ONE approval: `release-tag`, before the tag exists; everything after it (the tag, its run, both publishes, the SDK
+  version file) runs without waiting. The `pub.dev` and `sdk-metadata` environments have no reviewers, only the rule that a `v*` tag-push run may
+  enter them: only an admin or the App can create a `v*` tag ("Release tag creation (v*)"), and the App tags only after the `release-tag` approval,
+  so a tag push is already an approved release (until 2026-12 `pub.dev` also had reviewers: three approvals per release, the second and third
+  repeating the first). A tag an admin pushes by hand therefore publishes without an approval.
+  **Self-review** is allowed on `release-tag` (`prevent_self_review: false`, the setting of 2026-12): with two maintainers, one can dispatch and
+  approve. Turning on "Prevent self-review" makes every release need the other maintainer: a choice for the owner, not a default.
   **Setup** (GitHub settings, not repo files): a GitHub App with repository permission Contents read and write (nothing else), installed on
   `bugsee/bugsee-flutter` only; environment `release-tag` with required reviewers and deployment branches limited to `main`, holding the variable
   `RELEASE_TAG_APP_CLIENT_ID` (the App's client id) and the secret `RELEASE_TAG_APP_PRIVATE_KEY`. **Two tag rulesets on `refs/tags/v*`**, because a

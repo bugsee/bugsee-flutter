@@ -140,6 +140,11 @@ void main() {
     // The window is a few milliseconds on a simulator: a run that misses it stops and tries
     // again, up to 8 times.
     late Future<LaunchResult> launch;
+    // Why the sends bracket: every facade call awaits `ensureStarted()` first, which is cached once
+    // attached (the `clearAllAttributes` above attached it), so it resumes in a microtask and the
+    // native requests of the whole batch are sent in this turn, in order, between the two status
+    // requests. Awaiting the calls before reading the second status would not be sound either:
+    // the window is over before the batch settles.
     final seen = <String>[];
     final threw = <String>[];
     var sawLaunching = false;
@@ -231,8 +236,11 @@ void main() {
       isNotEmpty,
       reason: 'the bundle is what this test measures: run against support/mock_api.py (BUGSEE_ENDPOINT)',
     );
+    // A control: a trace made once launched, to tell "the SDK drops a trace made while launching"
+    // from "the bundle has no user trace of this kind at all".
     final summary =
         'launching-blackout ${DateTime.now().microsecondsSinceEpoch}';
+    await Bugsee.trace('after-launch-$summary', 1);
     await Bugsee.upload(summary, 'calls made while launching');
     final texts = await _bundleTexts(summary);
     expect(
@@ -262,9 +270,14 @@ void main() {
       // Android drops the trace (not investigated); iOS keeps it.
       if (!android) 'traces.user.json': 'while-launching-$inWindow',
     };
+    // An entry may carry a uuid prefix (`<uuid>.events.user.json`, seen on iOS 7.2.0).
+    String? entry(String name) => texts.entries
+        .where((t) => t.key == name || t.key.endsWith('.$name'))
+        .map((t) => t.value)
+        .firstOrNull;
     for (final e in expected.entries) {
       expect(
-        texts[e.key],
+        entry(e.key),
         contains(e.value),
         reason:
             'the SDK kept the in-window batch in ${e.key} when this was measured '
@@ -273,7 +286,13 @@ void main() {
     }
     say(
       'launching: trace in traces.user.json: '
-      '${texts['traces.user.json']?.contains('while-launching-$inWindow')}',
+      '${entry('traces.user.json')?.contains('while-launching-$inWindow')}',
+    );
+    say(
+      'launching: control trace made once launched, in traces.user.json: '
+      '${entry('traces.user.json')?.contains('after-launch-$summary')} '
+      '(entries holding it: ${[for (final e in texts.entries)
+        if (e.value.contains('after-launch-$summary')) e.key]})',
     );
 
     await Bugsee.clearAllAttributes();

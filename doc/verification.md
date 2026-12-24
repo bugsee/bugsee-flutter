@@ -523,7 +523,7 @@ simulator (iPhone 17 Pro); a fresh install per iOS run (`xcrun simctl uninstall`
    * **Android 7.7.0: events, log lines and breadcrumbs are kept; the trace is not in the bundle** (no `traces.user` entry for any batch).
      The in-window batch (`wl-1-2`) and the batch before it (`wl-1-1`, whose status was not recorded: a batch is kept when it ran
      entirely `launching`, and the status of the first can be `launching` on one side only) are both in `events.user.json`, `log.json` and
-     `breadcrumbs.json`. Why the trace is absent was not investigated (not measured whether a trace is kept after launch either).
+     `breadcrumbs.json`. Why the trace is absent was not investigated (whether a trace is kept after launch: the test now sends a control trace once launched and prints where it lands; not yet run on Android).
    **No hold or queue was added** (the wrapper queues and gates nothing). The row is in `doc/api-surface.md`. The window was seen on
    every run (the first or third batch of the first launch).
    Commands of the recorded runs (2026-12-24): `python3 support/mock_api.py 8196 <log>` with `ISSUE_OK=1 UPLOAD_STATUS=503 DUMP_DIR=<dir>`
@@ -578,7 +578,7 @@ For follow-up (SDK or environment, not fixed here):
   SDK dropped its copy. The harness reads both places.
 * **iOS keeps a blackout set across an SDK-made stop** (section 12: the placeholder token is refused after launch, events `BlackoutStarted, Stopping, Stopped`,
   `isBlackout` stays `true`); an app-made stop ends it on both platforms. No wrapper change (decision in section 12).
-* **Android 7.7.0: a trace made while the SDK is launching is not in the uploaded bundle** (section 12; no `traces.user` entry; after launch not measured). Not investigated.
+* **Android 7.7.0: a trace made while the SDK is launching is not in the uploaded bundle** (section 12; no `traces.user` entry; the test's control trace made after launch prints whether the bundle holds user traces at all; not yet run on Android, so this may be a bundle-format artifact). Not investigated.
 * `adb root` works on the `google_apis` emulator image and not on Play Store images: release builds can only be inspected on the former.
 * Status after a hot restart: the new isolate's synchronous `Bugsee.status` is `launched` two seconds after its `main()` (printed as
   `status-sync`), because the plugin replays the latest status when the isolate attaches; the app's own `lifecycleEvents`/`statusChanges`

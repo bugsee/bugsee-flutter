@@ -230,7 +230,8 @@ The installed handlers file **error** reports (once per error, rate limited); `i
 reports instead (why error is the default: doc/exceptions.md). For readable stacks build with
 `--obfuscate --split-debug-info=<dir>` and upload `<dir>/*.symbols` (doc/exceptions.md, section 5).
 
-To check that native crash capture works end to end, call `Bugsee.testNativeCrash()` (the SDK's own test crash) after launch:
+To check that native crash capture works end-to-end, call `Bugsee.testNativeCrash()` (the SDK's own test crash) once `await Bugsee.waitUntilLaunched()` returns `true`
+(on iOS `launch` can answer `deferred` before capture starts) and with crash detection on (the default):
 **the app terminates** and the report is sent on the next launch. Use it in a debug or test build only.
 Android records the crash in any build. On iOS it is recorded only on a real device with no debugger attached (stop `flutter run`, start
 the app from the home screen, call it, then launch again for the report); on the iOS simulator it is never recorded.

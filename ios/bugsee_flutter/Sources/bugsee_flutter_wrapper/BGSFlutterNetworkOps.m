@@ -140,7 +140,7 @@ static int64_t IntegerOr(id value, int64_t fallback) {
   NSDictionary *error = errorText.length == 0 ? nil : @{
     @"description" : errorText,
     @"code" : @0,
-    @"domain" : @"dart:io",
+    @"domain" : mechanism,
   };
 
   NSString *redirectedFrom = StringOrNil(message[@"redirectedFromUrl"]);

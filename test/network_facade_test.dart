@@ -483,6 +483,7 @@ void main() {
         expect(error.errorShortMessage, isNot(contains('u:p@')));
         expect(error.errorShortMessage, isNot(contains('k=v')));
         expect(error.statusCode, 0);
+        expect(error.timings, {'total': 250.0});
       },
     );
 
@@ -643,6 +644,36 @@ void main() {
       await runtime.network.pipeline.flush();
       expect(host.sent.where((m) => m.mechanism == 'manual'), hasLength(4));
     });
+
+    test(
+      'a read that never finishes answers false after the bounded wait',
+      () async {
+        host.optionsGate = Completer<void>();
+        final watch = Stopwatch()..start();
+        expect(await Bugsee.addNetworkEvent(ok()), isFalse);
+        expect(watch.elapsed, lessThan(const Duration(seconds: 4)));
+        expect(watch.elapsed, greaterThanOrEqualTo(const Duration(seconds: 1)));
+        host.optionsGate!.complete();
+        await runtime.network.pipeline.flush();
+        expect(host.sent, isEmpty);
+      },
+    );
+
+    test(
+      'a newer read started during the wait is waited for in turn',
+      () async {
+        host.optionsGate = Completer<void>();
+        final answer = Bugsee.addNetworkEvent(ok());
+        await settle();
+        host.statusName = 'stopped';
+        runtime.bridge.onLifecycleEvent(LifecycleEventMessage(name: 'Stopped'));
+        await settle();
+        host.optionsGate!.complete();
+        expect(await answer, isFalse);
+        await runtime.network.pipeline.flush();
+        expect(host.sent, isEmpty);
+      },
+    );
 
     test('a failed read of the SDK accepts nothing', () async {
       host.optionsGate = null;

@@ -134,7 +134,7 @@ await Bugsee.addNetworkEvent(BugseeNetworkExchange(
 
 * It is the SAME pipeline: the exchange becomes a `before` event (method, URL, request headers and body) and a `complete`
   event (status, response headers and body, `timings.total` from `duration`) or an `error` event (the text, as short and
-  long error). They share one id, are queued together or not at all (a full queue never splits an exchange), go through
+  long error, and `timings.total` from `duration` too). They share one id, are queued together or not at all (a full queue never splits an exchange), go through
   the Dart filter (`setNetworkFilter`, fail closed, sees each stage), the bounded queue and batches, and are submitted with
   `requiresFiltering = true`. URL userinfo and fragments are removed, URL-valued headers lose their query values and
   error texts are scrubbed (`url_redaction.dart`), header names are lower-cased.
@@ -146,7 +146,7 @@ await Bugsee.addNetworkEvent(BugseeNetworkExchange(
   current from the status events, also after an uninstall (a call in flight when a status change arrives waits for the new
   read).
 * The `Future<bool>` is `true` when the pipeline took it (the SDK is `launched`, `capture.network` is on, the host is not
-  Bugsee's own, the queue had room) and `false` otherwise, or on a platform with no SDK. It is "accepted", not "recorded":
+  Bugsee's own, the queue had room) and `false` otherwise, on a platform with no SDK, or when the SDK's status and options read does not finish within 2 seconds. It is "accepted", not "recorded":
   the filter or the SDK may still drop it, and `networkCaptureStats` counts what happens next (two events per exchange).
 * A clearly invalid exchange is a `BugseeArgumentException` (the facade's own error, which never carries the value): an
   empty or non-token method, a URL without scheme and host, neither or both of `statusCode` and `error`, a status outside

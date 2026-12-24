@@ -503,8 +503,8 @@ abstract final class Bugsee {
   ///
   /// Throws a [BugseeArgumentException] for a clearly invalid exchange (an empty method, a URL
   /// without scheme and host, neither or both of a status code and an error, a status outside
-  /// 100 to 599, a negative duration); it never carries the offending value. Never throws
-  /// otherwise.
+  /// 100 to 599, a negative duration); it never carries the offending value. Throws a
+  /// [BugseeException] when called from a background isolate. Never throws otherwise.
   static Future<bool> addNetworkEvent(BugseeNetworkExchange exchange) =>
       _runtime.addNetworkEvent(exchange);
 

@@ -189,6 +189,9 @@ List<BugseeNetworkEvent> exchangeEvents(
         url: url,
         error: text,
         errorDescription: text,
+        timings: duration > Duration.zero
+            ? <String, double>{'total': duration.inMicroseconds / 1000.0}
+            : null,
         time: endedAt,
         monotonicUs: endUs,
       ),

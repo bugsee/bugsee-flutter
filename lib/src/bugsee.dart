@@ -362,7 +362,8 @@ abstract final class Bugsee {
   /// ends it, with a `BlackoutEnded` lifecycle event) and a later launch starts without one, except
   /// one requested WHILE the SDK is stopping, which the stop hands to the next launch. iOS (measured
   /// at 7.2.0) ends it at [stop] too (`BlackoutEnded` before `Stopped`); a stop the SDK makes by
-  /// itself (a refused token) was seen to leave the flag set: call [endBlackout] then.
+  /// itself (a refused token) was seen to leave the flag set (a later launch may then start blacked out,
+  /// not measured): call [endBlackout] when the status says stopped.
   static Future<void> startBlackout() => _runtime.startBlackout();
 
   /// Resumes what [startBlackout] suppressed. Before [launch] it cancels an earlier

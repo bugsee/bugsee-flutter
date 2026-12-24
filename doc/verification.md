@@ -512,17 +512,28 @@ simulator (iPhone 17 Pro); a fresh install per iOS run (`xcrun simctl uninstall`
 1. **Calls while `launching`** (bugsee-cocoa#227, an early 7.0 beta dropped them; React Native holds them in `BGSRNLaunchHold`).
    The window is a few milliseconds on a simulator, so the test sends batches of calls back to back between two `getStatus` and keeps
    the batch whose both statuses say `launching` (up to 8 launches). Result on BOTH platforms: `event`, `trace`, `log`,
-   `setAttribute` and `getAttribute` returned without error, `addBreadcrumb` answered `true` (the wrapper's gate counts `launching`), the
-   attribute read back `kept`. `event`, `trace` and `log` cannot be read back, so "the SDK kept them" is not proven here, only that nothing
-   was refused or thrown. The #227 drop does not show at the pins; **no hold or queue was added** (the wrapper queues and gates nothing).
-   The row is in `doc/api-surface.md`. With the retry the window was seen on every run (the first or second launch on iOS, the first on Android).
+   `setAttribute` and `getAttribute` returned without error, `addBreadcrumb` answered `true`, the attribute read back `kept`.
+   **None of this shows what the SDK did with the calls.** The attribute store is persisted and not gated on the status (earlier calls
+   made while `stopped` also read back `kept`), and the breadcrumb `true` is the wrapper's own gate (`BGSFlutterFacadeOps.m`), not an SDK
+   answer. `event`, `trace`, `log` and the breadcrumb have no read-back. So whether the #227 drop reproduces at the pins is **NOT
+   measured**; the iOS source (`Bugsee.m:1630-1641`) is the only evidence. **No hold or queue was added** (the wrapper queues and gates
+   nothing). To measure it: run against `support/mock_api.py`, `Bugsee.upload` once launched, and look for the "while launching" line,
+   event, trace and breadcrumb in the uploaded bundle. The row is in `doc/api-surface.md`. The window was seen on every run (the first or
+   second launch on iOS, the first on Android).
 2. **Blackout across `stop`**. `startBlackout` while launched, `Bugsee.stop`, launch again: on both platforms the events are
-   `BlackoutStarted, Stopping, BlackoutEnded, Stopped`, `isBlackout` is `false` after the stop and after the second launch. The claim
-   that the iOS SDK does not end a blackout on `stop` does **not reproduce** for a stop the app makes, so no wrapper change was made.
-   Observed by hand, not kept as a test (it needs a second SDK-side condition): when the SDK stops by itself on iOS (the placeholder token
-   is refused a few hundred milliseconds after a launch: `Stopping, Stopped` with no `stop` call), a blackout that was in effect stayed set
-   (`isBlackout` true, no `BlackoutEnded`). The wrapper does not see that stop coming and does not end it; the app can call `endBlackout`
-   when `statusChanges` says `stopped`. The Dart doc of `startBlackout` says so.
+   `BlackoutStarted, Stopping, BlackoutEnded, Stopped` (asserted: `BlackoutEnded` before `Stopped`, no `BlackoutStarted` in the second
+   launch), `isBlackout` is `false` after the stop and after the second launch. The claim that the iOS SDK does not end a blackout on
+   `stop` does **not reproduce** for a stop the app makes.
+   **It does reproduce on iOS for a stop the SDK makes itself** (`blackout_selfstop_test.dart`, iOS 7.2.0 simulator: the placeholder token
+   is refused a moment after launch): events `Launching, Launched, BlackoutStarted, Stopping, Stopped` (no `BlackoutEnded`), `isBlackout`
+   stays `true` after the stop. Android ends a blackout at every stop. Whether the NEXT launch then starts blacked out could not be
+   measured: the SDK refuses every later launch after that stop (`LaunchFailure.rejected`, events empty, `isBlackout` still `true`), and
+   the video is not readable from the test. The flag persisting makes it likely that a launch with a valid token starts blacked out
+   (the video provider reads the flag when a recording starts); this is an inference.
+   **Decision: no wrapper change.** The wrapper cannot tell an SDK-made stop from an app-made one without new native state, and ending a
+   blackout on every `Stopped` would also end one the app requested for the next launch; a wrong guess hides or exposes screen
+   content. The app calls `endBlackout` when `statusChanges` says `stopped` (documented on `startBlackout` and in `doc/api-surface.md`).
+   Revisit if a real-token run shows the next launch blacked out and users report it.
 
 ## Findings
 

@@ -149,6 +149,7 @@ void main() {
     say('blackout: isBlackout after stop = $afterStop');
     await Future<void>.delayed(const Duration(milliseconds: 300));
     say('blackout: events through stop = $events');
+    final throughStop = List<String>.of(events);
 
     events.clear();
     final again = await Bugsee.launch(defaultToken, options: exampleOptions());
@@ -161,6 +162,18 @@ void main() {
 
     // What users expect, and the wrapper guarantees: a stop ends the blackout, a later launch
     // starts clear.
+    expect(throughStop, contains('BlackoutStarted'));
+    expect(throughStop, contains('BlackoutEnded'), reason: 'stop ends it');
+    expect(
+      throughStop.indexOf('BlackoutEnded'),
+      lessThan(throughStop.indexOf('Stopped')),
+      reason: 'BlackoutEnded comes before Stopped',
+    );
+    expect(
+      events,
+      isNot(contains('BlackoutStarted')),
+      reason: 'the second launch starts clear',
+    );
     expect(afterStop, isFalse, reason: 'stop ends a blackout');
     expect(afterRelaunch, isFalse, reason: 'a later launch starts clear');
 

@@ -816,6 +816,15 @@ abstract class BugseeBridgeHostApi {
     bool videoIncluded,
   );
 
+  /// Deletes the data the SDK collected on disk (`Bugsee.deleteCollectedDataOnDevice`). The SDK
+  /// must be stopped: native answers `not-stopped` otherwise, nothing reaches the SDK. The recorded
+  /// capture goes on both SDKs (at Android 7.7.0 / iOS 7.2.0) whatever the flags say;
+  /// [includingIntermediate] adds the report snapshots, [includingBundles] the finished report
+  /// bundles waiting for upload. Answers the SDK's result (true: deleted), once, when it has
+  /// finished: the SDK calls back on the main thread, asynchronously.
+  @async
+  bool deleteCollectedData(bool includingIntermediate, bool includingBundles);
+
   // ---- Network capture (Phase 5b). Unlike the rest of the facade this one runs on a background thread.
 
   /// Hands a batch of captured network events to the SDK through the wrapper channel, in order.

@@ -50,6 +50,13 @@ NS_ASSUME_NONNULL_BEGIN
              severity:(NSInteger)severity
                labels:(nullable NSArray<NSString *> *)labels
         videoIncluded:(BOOL)videoIncluded;
+/// Whether the SDK status is Stopped (not Launching, Launched or Stopping). No shared instance reads as stopped.
+- (BOOL)isStopped;
+/// `+[Bugsee deleteCollectedDataOnDevice:includingBundles:completion:]` (7.2.0): the SDK calls
+/// `completion` asynchronously on the main thread, YES when the data was deleted; also when it refuses.
+- (void)deleteCollectedDataIncludingIntermediate:(BOOL)includingIntermediate
+                                 includingBundles:(BOOL)includingBundles
+                                       completion:(void (^)(BOOL success))completion;
 @end
 
 /// The real SDK.
@@ -80,6 +87,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(class, readonly) NSString *attributeRejected;
 @property(class, readonly) NSString *sdkError;
 @property(class, readonly) NSString *notAttached;
+@property(class, readonly) NSString *notStopped;
 
 /// Dart's longest attribute string (1024 UTF-16 units: Android's SDK limit, applied to both).
 @property(class, readonly) NSInteger attributeStringMaxLength;
@@ -130,6 +138,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 // View hierarchy.
 + (BGSFlutterFacadeResult *)captureViewHierarchyWithSdk:(id<BGSFlutterFacadeSDK>)sdk NS_SWIFT_NAME(captureViewHierarchy(sdk:));
+
+// Delete collected data. Needs a stopped SDK: the SDK refuses otherwise and answers NO, which would
+// read as "could not delete", so the refusal is told apart here (`not-stopped`, returned at once).
+// `completion` runs exactly once with the SDK's answer (a result whose value is @YES / @NO) when the
+// call is accepted; it is not called for a failure returned directly.
++ (BGSFlutterFacadeResult *)deleteCollectedDataWithSdk:(id<BGSFlutterFacadeSDK>)sdk
+                                 includingIntermediate:(BOOL)includingIntermediate
+                                      includingBundles:(BOOL)includingBundles
+                                            completion:(void (^)(BOOL deleted))completion NS_SWIFT_NAME(deleteCollectedData(sdk:includingIntermediate:includingBundles:completion:));
 
 // Reports.
 + (BGSFlutterFacadeResult *)showReportDialogWithSdk:(id<BGSFlutterFacadeSDK>)sdk

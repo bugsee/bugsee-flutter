@@ -32,7 +32,7 @@ Everything below is implemented. Details that have a page of their own: attachme
 | status | `getStatus()`, `getLaunched()` | `status`, `launched`, delegate `bugseeDidChangeStatus:` | **expose**: `status`, `statusChanges`, `getStatus`, `isLaunched` (from the lifecycle channel; the delegate is the app's) |
 | launch options | `getLaunchOptions()`, `getHostLaunchOptions()` | `getLaunchOptions`, `getHostLaunchOptions` | **expose** |
 | relaunch | `relaunch` x4 | `relaunch...` x4 | **skip**: `stop()` then `launch()` is the same thing and applies new options explicitly; relaunch re-reads the saved token/options, which a wrapper that owns them does not need. Not needed by the crash-relaunch recipes of the device harness either (`doc/verification.md`) |
-| deleteCollectedDataOnDevice | x2 (SDK must be stopped, refuses otherwise) | x2 | **skip** (later): destructive, needs a stopped SDK, and the two SDKs disagree on what `includingIntermediate` removes (Android 7.3.1 deletes the rolling capture either way). Needs its own design |
+| deleteCollectedDataOnDevice | `deleteCollectedDataOnDevice(includingIntermediate, cb)`, `(includingIntermediate, includingBundles, cb)`; refuses (false) unless `Stopped` | `deleteCollectedDataOnDevice:completion:`, `...:includingBundles:completion:`; refuses (NO) unless stopped | **expose**: `Bugsee.deleteCollectedDataOnDevice({includingIntermediate = false, includingBundles = false}) -> Future<bool>`. Destructive. Dart reads the SDK status and throws `BugseeNotStoppedException` unless `stopped` (native checks again: failure code `not-stopped`); the SDK's own refusal would be an indistinguishable `false`. Re-checked at Android 7.7.0 (`BugseeInternal`, `BugseeCaptureCoordinator.deleteCaptureDataOnDisk`) and iOS 7.2.0 (`Bugsee.h`): the SDKs now AGREE. The recorded capture is deleted whatever the flags say (Android 7.3.1 did the same, so the old "difference" was only a doc question); `includingIntermediate` adds the report snapshots; `includingBundles` adds the finished report bundles (kept by default). iOS documents that unreported crashes and the learned anomaly baselines are kept; Android documents neither. The SDK calls back on the main thread, once; the answer is `true` when deleted, `false` when it could not (a launch that began after the check is also `false`). No SDK: `false` |
 
 ### Data the app adds
 
@@ -86,7 +86,7 @@ Everything below is implemented. Details that have a page of their own: attachme
 | `ext` / `registerExt` | **skip**: native modules (feedback is a separate package, decision D4: `packages/bugsee_flutter_feedback`, see `packages/bugsee_flutter_feedback/doc/feedback.md`) |
 | `getVideoFrameConsumer` | **skip**: native SDK extension point |
 | `showVideoCapturePreview` / `hideVideoCapturePreview` (iOS) | **skip**: developer diagnostic |
-| `deleteCollectedDataOnDevice`, `relaunch` | see above |
+| `relaunch` | see above |
 | iOS `delegate`, `BugseeDelegate` | **skip**: the app's native delegate is never taken over |
 
 ## What the facade adds, and how each method behaves before `launch`

@@ -30,6 +30,7 @@ void main() {
       'AttributeFailure',
       'BugseeArgumentException',
       'BugseeAttributeException',
+      'BugseeNotStoppedException',
     ],
     'src/exceptions/error_capture.dart': ['IsolateErrorListener'],
     'src/facade/breadcrumb.dart': [
@@ -234,6 +235,7 @@ void main() {
         'startBlackout',
         'endBlackout',
         'isBlackout',
+        'deleteCollectedDataOnDevice',
         'captureViewHierarchy',
         'showReportDialog',
         'upload',
@@ -515,6 +517,10 @@ void main() {
       'BugseeAttributeException': (
         'src/errors.dart',
         {'BugseeAttributeException', 'reason', 'argument'},
+      ),
+      'BugseeNotStoppedException': (
+        'src/errors.dart',
+        {'BugseeNotStoppedException', 'status'},
       ),
       'AttributeFailure': (
         'src/errors.dart',

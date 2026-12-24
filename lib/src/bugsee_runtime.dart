@@ -360,6 +360,10 @@ final class BugseeRuntime {
         '$what: $message',
         cause: e,
       ),
+      FacadeWire.notStopped => BugseeNotStoppedException(
+        '$what: $message',
+        cause: e,
+      ),
       _ => BugseeException('$what: $message', cause: e),
     };
   }
@@ -535,6 +539,23 @@ final class BugseeRuntime {
         }
         await host.captureViewHierarchy();
       });
+
+  Future<bool> deleteCollectedData({
+    required bool includingIntermediate,
+    required bool includingBundles,
+  }) => _call<bool>('deleteCollectedDataOnDevice', false, () async {
+    // The SDK's own status, read fresh (the lifecycle copy can lag a stop by an event). Native
+    // checks again at the call: a launch can begin in between.
+    final status = await getStatus();
+    if (status != BugseeStatus.stopped) {
+      throw BugseeNotStoppedException(
+        'deleteCollectedDataOnDevice: the SDK must be stopped (it is ${status.name}); '
+        'await Bugsee.stop() first. Nothing was deleted',
+        status: status,
+      );
+    }
+    return host.deleteCollectedData(includingIntermediate, includingBundles);
+  });
 
   Future<void> startBlackout() =>
       _call<void>('startBlackout', null, () => host.startBlackout());

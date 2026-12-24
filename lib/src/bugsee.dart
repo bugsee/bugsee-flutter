@@ -85,6 +85,35 @@ abstract final class Bugsee {
   /// The next [launch] applies the options it is given: this is how the options change.
   static Future<void> stop() => _runtime.stop();
 
+  /// Deletes the data the SDK collected and stored on the device. **Destructive**, and the SDK must
+  /// be stopped (`await Bugsee.stop()`): while it is launching, launched or stopping both SDKs
+  /// refuse and delete nothing, and this throws a [BugseeNotStoppedException]. A [launch] called
+  /// before the deletion has finished starts after it.
+  ///
+  /// Always deleted: the recorded capture (the rolling video, logs and events kept on disk). The same on both SDKs at the versions this plugin pins (Android 7.7.0, iOS
+  /// 7.2.0); Android 7.3.1 and earlier did the same, so the old difference is only in what the
+  /// flags add:
+  ///
+  /// * [includingIntermediate]: also the report snapshots, the data already set aside for a report
+  ///   that is not bundled yet. Default `false`.
+  /// * [includingBundles]: also the finished report bundles, including those not uploaded yet.
+  ///   Default `false`.
+  ///
+  /// iOS documents that crashes not yet reported are kept (the next launch can still report them),
+  /// and so are the baselines its anomaly detection has learned; Android's documentation names
+  /// neither. Reports already uploaded are not touched on either platform.
+  ///
+  /// Completes with the SDK's result once it has finished: `true` when the data was deleted,
+  /// `false` when the SDK could not (or refused, in the narrow case a launch began after the
+  /// status was read). On a platform with no SDK it completes with `false`.
+  static Future<bool> deleteCollectedDataOnDevice({
+    bool includingIntermediate = false,
+    bool includingBundles = false,
+  }) => _runtime.deleteCollectedData(
+    includingIntermediate: includingIntermediate,
+    includingBundles: includingBundles,
+  );
+
   /// The status the SDK last announced to this app (`launching`, `launched`, `stopping`,
   /// `stopped`), or [BugseeStatus.stopped] before it announced one.
   ///

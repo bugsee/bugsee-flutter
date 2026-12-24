@@ -1,5 +1,6 @@
 package com.bugsee.flutter;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -172,6 +173,24 @@ public class FacadeOpsTest {
         public void startBlackout() {
             record("startBlackout");
             blackout = true;
+        }
+
+        boolean stopped = true;
+        boolean[] lastDeleteFlags;
+        FacadeOps.Done pendingDone;
+
+        @Override
+        public boolean isStopped() {
+            record("isStopped");
+            return stopped;
+        }
+
+        @Override
+        public void deleteCollectedData(boolean includingIntermediate, boolean includingBundles,
+                FacadeOps.Done done) {
+            record("deleteCollectedData");
+            lastDeleteFlags = new boolean[] {includingIntermediate, includingBundles};
+            pendingDone = done;
         }
 
         @Override
@@ -613,6 +632,36 @@ public class FacadeOpsTest {
     }
 
     @Test
+    public void deleteCollectedDataNeedsAStoppedSdkAndAnswersOnce() throws Exception {
+        final FakeSdk sdk = new FakeSdk();
+        final List<Boolean> answers = new ArrayList<>();
+        FacadeOps.deleteCollectedData(sdk, true, false, answers::add);
+        assertArrayEquals(new boolean[] {true, false}, sdk.lastDeleteFlags);
+        assertTrue(answers.isEmpty());
+        sdk.pendingDone.accept(true);
+        sdk.pendingDone.accept(false); // a second SDK answer is dropped
+        assertEquals(Arrays.asList(true), answers);
+
+        // A null result from the SDK is false.
+        FacadeOps.deleteCollectedData(sdk, false, true, answers::add);
+        sdk.pendingDone.accept(null);
+        assertEquals(Arrays.asList(true, false), answers);
+    }
+
+    @Test
+    public void deleteCollectedDataRefusesWhileTheSdkIsNotStopped() {
+        final FakeSdk sdk = new FakeSdk();
+        sdk.stopped = false;
+        try {
+            FacadeOps.deleteCollectedData(sdk, false, false, r -> fail("must not answer"));
+            fail("expected not-stopped");
+        } catch (final FacadeOps.Failure f) {
+            assertEquals(FacadeOps.NOT_STOPPED, f.code);
+        }
+        assertEquals(Arrays.asList("isStopped"), sdk.calls);
+    }
+
+    @Test
     public void everyPublicOperationTurnsAnSdkExceptionIntoAFailure() {
         final FakeSdk sdk = new FakeSdk();
         sdk.throwsOn = new IllegalStateException("boom");
@@ -635,6 +684,7 @@ public class FacadeOpsTest {
             () -> FacadeOps.captureViewHierarchy(sdk),
             () -> FacadeOps.showReportDialog(sdk, null, null, null, null),
             () -> FacadeOps.upload(sdk, "s", "d", null, null, true),
+            () -> FacadeOps.deleteCollectedData(sdk, false, false, r -> { }),
         };
         for (final FacadeCall call : all) {
             try {

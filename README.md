@@ -35,17 +35,12 @@ dependencies:
 A prerelease is not selected by a plain `^9.0.0` or by `flutter pub add bugsee_flutter` while a stable 9.x exists: ask for it
 explicitly, as above (`flutter pub add bugsee_flutter:^10.0.0-beta.2`).
 
-The feedback package (below) is not on pub.dev yet. Until it is, add it from the repository tag, next to the hosted core (no
-`dependency_overrides:` needed):
+The feedback package (below) is on pub.dev too, released in lock-step with the core (the same version):
 
 ```yaml
 dependencies:
   bugsee_flutter: ^10.0.0-beta.2
-  bugsee_flutter_feedback:
-    git:
-      url: https://github.com/bugsee/bugsee-flutter.git
-      path: packages/bugsee_flutter_feedback
-      ref: v10.0.0-beta.2
+  bugsee_flutter_feedback: ^10.0.0-beta.2
 ```
 
 ### Android

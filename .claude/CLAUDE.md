@@ -5,7 +5,7 @@ Guidance for reviewers and agents working in this repository.
 ## Project
 
 `bugsee_flutter`: the Flutter wrapper for the Bugsee 7.x native SDKs (Android 7.7.0, iOS 7.2.0), version `10.0.0-beta.2`,
-the first public beta (core published on pub.dev; the feedback package is not yet), plus the separate `packages/bugsee_flutter_feedback`. The implementation is complete and merged into `main`
+the second public beta (both packages on pub.dev; the feedback package's first version, 10.0.0-beta.2, was published by hand), plus the separate `packages/bugsee_flutter_feedback`. The implementation is complete and merged into `main`
 (the default branch, formerly `nextgen`); `PLAN.md` is the status, the decisions (D1 to D14), the open questions and the release checklist. The authoritative wrapper spec is
 `sdk/wrapper-workbook` in the `bugsee/specs` repository (refer to it by repo name); `doc/workbook-conformance.md` maps it to the code.
 

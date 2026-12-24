@@ -21,7 +21,8 @@ void main() {
 
   // iOS only: a stop the SDK makes by itself (the example's placeholder token is refused a few
   // hundred milliseconds after a launch). Records what a blackout does across it and whether the
-  // next launch starts blacked out; printed, asserted only where the platforms agree.
+  // next launch starts blacked out. The stop-time facts are asserted: if the SDK changes them, update
+  // doc/verification.md (12), doc/api-surface.md, doc/design-rules.md and the startBlackout dartdoc.
   testWidgets('blackout across a stop the SDK makes itself', (tester) async {
     if (android) return;
     final events = <String>[];
@@ -38,9 +39,14 @@ void main() {
     }
     await Future<void>.delayed(const Duration(milliseconds: 500));
     say('selfstop: status=${await Bugsee.getStatus()} events=$events');
-    say(
-      'selfstop: isBlackout after the SDK stop = ${await Bugsee.isBlackout()}',
-    );
+    final afterSdkStop = await Bugsee.isBlackout();
+    say('selfstop: isBlackout after the SDK stop = $afterSdkStop');
+    const docs =
+        'doc/verification.md (12), doc/api-surface.md, doc/design-rules.md and the startBlackout dartdoc cite this';
+    expect(await Bugsee.getStatus(), BugseeStatus.stopped, reason: docs);
+    expect(events, containsAll(['Stopping', 'Stopped']), reason: docs);
+    expect(events, isNot(contains('BlackoutEnded')), reason: docs);
+    expect(afterSdkStop, isTrue, reason: docs);
     events.clear();
     Object? again;
     try {

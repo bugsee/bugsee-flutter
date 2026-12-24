@@ -144,6 +144,14 @@ void main() {
     expect(await Bugsee.isBlackout(), isTrue);
     await Future<void>.delayed(const Duration(milliseconds: 300));
 
+    expect(
+      await Bugsee.getStatus() == BugseeStatus.launched &&
+          !events.contains('Stopping'),
+      isTrue,
+      reason:
+          'the SDK stopped itself (placeholder token) before the app-made stop; '
+          'run against support/mock_api.py (BUGSEE_ENDPOINT) so the token is not refused. events=$events',
+    );
     await _stopAndWait();
     final afterStop = await Bugsee.isBlackout();
     say('blackout: isBlackout after stop = $afterStop');

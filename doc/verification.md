@@ -523,7 +523,7 @@ simulator (iPhone 17 Pro); a fresh install per iOS run (`xcrun simctl uninstall`
 2. **Blackout across `stop`**. `startBlackout` while launched, `Bugsee.stop`, launch again: on both platforms the events are
    `BlackoutStarted, Stopping, BlackoutEnded, Stopped` (asserted: `BlackoutEnded` before `Stopped`, no `BlackoutStarted` in the second
    launch), `isBlackout` is `false` after the stop and after the second launch. The claim that the iOS SDK does not end a blackout on
-   `stop` does **not reproduce** for a stop the app makes.
+   `stop` does **not reproduce** for a stop the app makes. The test fails with a clear message if the SDK stopped itself first (placeholder token, iOS); run it against `support/mock_api.py` (`--dart-define=BUGSEE_ENDPOINT=...`) to avoid that.
    **It does reproduce on iOS for a stop the SDK makes itself** (`blackout_selfstop_test.dart`, iOS 7.2.0 simulator: the placeholder token
    is refused a moment after launch): events `Launching, Launched, BlackoutStarted, Stopping, Stopped` (no `BlackoutEnded`), `isBlackout`
    stays `true` after the stop. Android ends a blackout at every stop. Whether the NEXT launch then starts blacked out could not be
@@ -532,7 +532,7 @@ simulator (iPhone 17 Pro); a fresh install per iOS run (`xcrun simctl uninstall`
    (the video provider reads the flag when a recording starts); this is an inference.
    **Decision: no wrapper change.** The wrapper cannot tell an SDK-made stop from an app-made one without new native state, and ending a
    blackout on every `Stopped` would also end one the app requested for the next launch; a wrong guess hides or exposes screen
-   content. The app calls `endBlackout` when `statusChanges` says `stopped` (documented on `startBlackout` and in `doc/api-surface.md`).
+   content. On iOS only, after a stop the SDK made itself (`Stopped` with no `BlackoutEnded` before it, or `isBlackout` still true once stopped), the app calls `endBlackout` unless the next launch should start blacked out; on Android it must not, as it would cancel a blackout handed to the next launch (documented on `startBlackout`, in `doc/api-surface.md` and `doc/design-rules.md`).
    Revisit if a real-token run shows the next launch blacked out and users report it.
 
 ## Findings

@@ -54,7 +54,8 @@ arguments for `event` and `trace`); this page follows the code.
 | (none) | `status`, `statusChanges`, `getStatus()`, `isLaunched()`, `waitUntilLaunched()`, `getLaunchOptions()`, `getHostLaunchOptions()`, `isBlackout()` |
 | `defaultHttpOverrides` | **removed**: `installNetworkCapture()` (chains to `HttpOverrides.current`) |
 | `setApplicationVersion(version)` | **removed**: the SDKs read the app version natively |
-| `testExceptionCrash()`, `testSignalCrash()` | **removed** (not a product feature) |
+| `testExceptionCrash()` | `testNativeCrash()` (see below) |
+| `testSignalCrash()` | **removed** (no replacement; `testNativeCrash()` throws an exception on both platforms) |
 
 ```dart
 // 9.x

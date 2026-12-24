@@ -7,7 +7,11 @@ name: release
 #      GitHub App token. With `dryRun` true (the default) it is a rehearsal: the gate only.
 #   2. That tag push starts this workflow again: the gate on the tagged commit, then BOTH packages are
 #      published from it, in lock-step: `bugsee_flutter` first, then (once it is live on pub.dev)
-#      `bugsee_flutter_feedback`, each after its own `pub.dev` approval.
+#      `bugsee_flutter_feedback`, with no further approval.
+#
+# One approval per release: `release-tag`, before the tag exists. The `pub.dev` environment has no
+# reviewers: only an admin or the App (after that approval) can create a `v*` tag (tag ruleset "Release
+# tag creation (v*)"), so a tag push is already an approved release.
 #
 # Why two runs: pub.dev accepts automated publishing (GitHub OIDC; no secret, no stored credential) only
 # from a run triggered by pushing a tag that matches `v{{version}}`, so the run that creates the tag cannot
@@ -23,7 +27,7 @@ name: release
 #   tag             manual release only; needs gate; `environment: release-tag` (reviewers); re-checks
 #                   main with the read-only token, then the App token (contents: write, this repository
 #                   only) creates one ref under refs/tags/ and nothing else; no checkout
-#   publish-core    tag push only; needs gate; `environment: pub.dev` (reviewers); the only job with id-token (core)
+#   publish-core    tag push only; needs gate; `environment: pub.dev` (v* tags only, no reviewers); the only job with id-token (core)
 #   publish-feedback  needs gate + publish-core; same environment; waits for the core to be live
 #   update-sdk-metadata  needs publish-core; tag push only; `environment: sdk-metadata`; holds only its
 #                   AWS OIDC token (no pub.dev, no secret); keeps `latest` in the SDK version file current
@@ -177,7 +181,8 @@ jobs:
     # The released version, for update-sdk-metadata (the gate computed it from the tag).
     outputs:
       version: ${{ needs.gate.outputs.version }}
-    # The reviewers of this environment approve the release; pub.dev can require it by name.
+    # Only a v* tag-push run may enter it (no reviewers: the release was approved at release-tag);
+    # pub.dev can require it by name.
     environment: pub.dev
     permissions:
       contents: read

@@ -50,6 +50,23 @@ Future<void> _stopAndWait() async {
   expect(await Bugsee.getStatus(), BugseeStatus.stopped);
 }
 
+/// Registered by each test so a failure (or a missed window) leaves the SDK stopped: the next test
+/// then fails on its own account, not on the `stopped` precondition.
+void _stopOnTearDown() => addTearDown(() async {
+  try {
+    if (await Bugsee.getStatus() != BugseeStatus.stopped) {
+      await Bugsee.stop();
+      final deadline = DateTime.now().add(const Duration(seconds: 20));
+      while (await Bugsee.getStatus() != BugseeStatus.stopped &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
+  } on Object catch (e) {
+    say('teardown: $e');
+  }
+});
+
 /// The text of every entry of the bundle (on disk, or the stand-in API's) for the report [summary], or
 /// `null` when none arrived in time.
 Future<Map<String, String>?> _bundleTexts(String summary) async {
@@ -110,6 +127,7 @@ void main() {
   final android = defaultTargetPlatform == TargetPlatform.android;
 
   testWidgets('calls made while the SDK is launching', (tester) async {
+    _stopOnTearDown();
     await Bugsee.clearAllAttributes();
     expect(await Bugsee.getStatus(), BugseeStatus.stopped);
 
@@ -123,6 +141,7 @@ void main() {
     // again, up to 8 times.
     late Future<LaunchResult> launch;
     final seen = <String>[];
+    final threw = <String>[];
     var sawLaunching = false;
     // The id of the batch that ran entirely inside the window, and every id sent.
     String? windowId;
@@ -159,6 +178,12 @@ void main() {
             );
         final after = Bugsee.getStatus();
         final results = {for (final e in calls.entries) e.key: await e.value};
+        // Every batch, not only the window one: no call may throw at any status.
+        threw.addAll(
+          results.entries
+              .where((e) => '${e.value}'.startsWith('threw '))
+              .map((e) => '${e.key} in $id -> ${e.value}'),
+        );
         final from = await before;
         final to = await after;
         if (from == BugseeStatus.launched) break;
@@ -174,11 +199,7 @@ void main() {
         }
       }
       say('launching: sawLaunching=$sawLaunching after $batches batches');
-      expect(
-        seen.where((s) => s.contains('threw')),
-        isEmpty,
-        reason: 'a call during launching never throws',
-      );
+      expect(threw, isEmpty, reason: 'no call throws, whatever the status');
       if (sawLaunching) {
         expect(
           seen,
@@ -260,6 +281,7 @@ void main() {
   });
 
   testWidgets('blackout across stop and a later launch', (tester) async {
+    _stopOnTearDown();
     final events = <String>[];
     final sub = Bugsee.lifecycleEvents.listen((e) => events.add(e.name));
     expect(await Bugsee.getStatus(), BugseeStatus.stopped);

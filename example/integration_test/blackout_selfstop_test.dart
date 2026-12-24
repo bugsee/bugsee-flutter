@@ -24,7 +24,6 @@ void main() {
   // next launch starts blacked out. The stop-time facts are asserted: if the SDK changes them, update
   // doc/verification.md (12), doc/api-surface.md, doc/design-rules.md and the startBlackout dartdoc.
   testWidgets('blackout across a stop the SDK makes itself', (tester) async {
-    if (android) return;
     final events = <String>[];
     final sub = Bugsee.lifecycleEvents.listen((e) => events.add(e.name));
     await Bugsee.launch(defaultToken, options: exampleOptions());

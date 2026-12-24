@@ -538,7 +538,7 @@ simulator (iPhone 17 Pro); a fresh install per iOS run (`xcrun simctl uninstall`
    `stop` does **not reproduce** for a stop the app makes. The test fails with a clear message if the SDK stopped itself first (placeholder token, iOS); run it against `support/mock_api.py` (`--dart-define=BUGSEE_ENDPOINT=...`) to avoid that.
    **It does reproduce on iOS for a stop the SDK makes itself** (`blackout_selfstop_test.dart`, iOS 7.2.0 simulator: the placeholder token
    is refused a moment after launch): events `Launching, Launched, BlackoutStarted, Stopping, Stopped` (no `BlackoutEnded`), `isBlackout`
-   stays `true` after the stop. Android ends a blackout at every stop. Whether the NEXT launch then starts blacked out could not be
+   stays `true` after the stop, and `endBlackout` while stopped clears it (`isBlackout` false afterwards; measured on the iOS 7.2.0 simulator). Android ends a blackout at every stop. Whether the NEXT launch then starts blacked out could not be
    measured: the SDK refuses every later launch after that stop (`LaunchFailure.rejected`, events empty, `isBlackout` still `true`), and
    the video is not readable from the test. The flag persisting makes it likely that a launch with a valid token starts blacked out
    (the video provider reads the flag when a recording starts); this is an inference.

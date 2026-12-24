@@ -29,7 +29,7 @@ final class NetworkPolicy {
 
   /// The most of one body this capture ever keeps, whatever `capture.network.body-size-limit`
   /// says: memory is this times the requests in flight, and the queue's byte budget (8 MiB) must
-  /// hold at least a couple of events. A body over it is `size_too_large`, as if it were over the
+  /// hold at least a couple of events (an empty queue may exceed it by this much per body). A body over it is `size_too_large`, as if it were over the
   /// limit (the SDK would have kept it: the only place this differs from the option).
   static const int maxBodyBytes = 2 * 1024 * 1024;
 

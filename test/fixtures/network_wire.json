@@ -29,5 +29,6 @@
   },
   "maxAgeMs": 3600000,
   "mechanism": "dart:io",
+  "manualMechanism": "manual",
   "filterTimeoutSeconds": 10
 }

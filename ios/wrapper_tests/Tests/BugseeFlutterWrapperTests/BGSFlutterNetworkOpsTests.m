@@ -80,6 +80,25 @@ static NSMutableDictionary *Message(NSString *identifier, NSString *stage) {
 
 @implementation BGSFlutterNetworkOpsTests
 
+- (void)testTheManualMechanismOfAnExchangeTheAppReportsCrossesUnchanged {
+  BGSFakeNetworkSdk *sdk = [BGSFakeNetworkSdk new];
+  NSMutableDictionary *m = Message(@"m-1", @"before");
+  m[@"mechanism"] = @"manual";
+  XCTAssertTrue([BGSFlutterNetworkOps addEventWithSdk:sdk event:m]);
+  BugseeNetworkEvent *e = sdk.submitted.firstObject;
+  XCTAssertEqualObjects(e.mechanism, @"manual");
+}
+
+- (void)testTheErrorDomainIsTheMechanismOfTheMessage {
+  BGSFakeNetworkSdk *sdk = [BGSFakeNetworkSdk new];
+  NSMutableDictionary *m = Message(@"m-2", @"error");
+  m[@"mechanism"] = @"manual";
+  m[@"errorShortMessage"] = @"refused";
+  XCTAssertTrue([BGSFlutterNetworkOps addEventWithSdk:sdk event:m]);
+  BugseeNetworkEvent *e = sdk.submitted.firstObject;
+  XCTAssertEqualObjects(e.error[@"domain"], @"manual");
+}
+
 - (void)testWireStagesMapToTheSdksOwnConstantsAndAbortIsCancel {
   XCTAssertEqualObjects([BGSFlutterNetworkOps sdkStageForWire:@"before"], BugseeNetworkEventBegin);
   XCTAssertEqualObjects([BGSFlutterNetworkOps sdkStageForWire:@"complete"], BugseeNetworkEventComplete);

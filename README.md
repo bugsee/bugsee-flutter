@@ -256,6 +256,24 @@ void main() {
 }
 ```
 
+For a stack neither the `dart:io` capture nor the SDKs' own interception records (gRPC, a WebSocket handshake, a platform channel, a native
+client the SDK does not intercept; `cupertino_http` and `cronet_http` only where the SDK's interception does not reach them), report the
+finished exchange yourself. There is no deduplication: do not report an exchange the SDK already records. It goes through the same filter, gate and queue, and works with or without `installNetworkCapture()`:
+
+```dart
+final started = DateTime.now();
+final response = await grpcLikeClient.get(uri);          // a client neither Bugsee capture records
+await Bugsee.addNetworkEvent(BugseeNetworkExchange(
+  method: 'GET',
+  url: uri.toString(),
+  statusCode: response.statusCode,                         // or error: '$e' when there was no response
+  responseHeaders: response.headers,
+  responseBody: response.body,                             // text only; over the size limit it is dropped
+  startTime: started,
+  duration: DateTime.now().difference(started),
+));                                                        // true = accepted into the pipeline
+```
+
 ### Logs ([doc/logs.md](doc/logs.md))
 
 `print` needs a zone that carries the hook (`Zone.root` cannot be replaced); `debugPrint` is chained globally. Opt-in:

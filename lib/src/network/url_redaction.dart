@@ -43,6 +43,20 @@ String scrubErrorText(String text) =>
     stripUserInfo(text)
         .replaceAllMapped(_urlQuery, (m) => '${m[1]}?<redacted>');
 
+/// The short error text: scrubbed, its first line, at most 200 characters.
+String errorShort(String text) {
+  var out = scrubErrorText(text);
+  final newline = out.indexOf('\n');
+  if (newline >= 0) out = out.substring(0, newline);
+  return out.length > 200 ? '${out.substring(0, 200)}...' : out;
+}
+
+/// The long error text: scrubbed, at most 2000 characters.
+String errorLong(String text) {
+  final out = scrubErrorText(text);
+  return out.length > 2000 ? '${out.substring(0, 2000)}...' : out;
+}
+
 /// [text] without any `#fragment`. A fragment never goes on the wire, but a redirect's `Location`
 /// can carry one (OAuth callbacks put tokens there), and no SDK looks at it.
 String stripFragment(String text) => text.replaceAll(_fragment, '');

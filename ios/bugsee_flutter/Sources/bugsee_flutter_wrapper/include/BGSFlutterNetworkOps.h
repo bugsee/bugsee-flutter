@@ -41,7 +41,8 @@ NS_ASSUME_NONNULL_BEGIN
 ///
 /// The iOS 7.0.0 exchange factory answers nil for `createNetworkEvent` ("not wired"), so the
 /// event is a `BugseeNetworkEvent` built directly. Network events carry no source attribution at
-/// this version (only `log` does): `mechanism` (`dart:io`) says where an event came from.
+/// this version (only `log` does): `mechanism` (`dart:io` for the capture, `manual` for
+/// `Bugsee.addNetworkEvent`; also the error domain on iOS) says where an event came from.
 @interface BGSFlutterNetworkOps : NSObject
 
 /// The wire stage names Dart sends (the SDK's own, except iOS spells `abort` `cancel`).

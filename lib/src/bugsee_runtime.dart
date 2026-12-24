@@ -21,6 +21,7 @@ import 'logs/log_capture.dart';
 import 'logs/log_event.dart';
 import 'logs/log_policy.dart';
 import 'network/network_event.dart';
+import 'network/network_exchange.dart';
 import 'network/network_pipeline.dart';
 import 'network/network_policy.dart';
 import 'network/network_service.dart';
@@ -636,6 +637,12 @@ final class BugseeRuntime {
   }
 
   void uninstallNetworkCapture() => network.uninstall();
+
+  /// Reports an exchange the app observed itself (see `Bugsee.addNetworkEvent`).
+  Future<bool> addNetworkEvent(BugseeNetworkExchange exchange) async {
+    _requireBinding();
+    return network.addExchange(exchange);
+  }
 
   bool get networkCaptureInstalled => network.installed;
 

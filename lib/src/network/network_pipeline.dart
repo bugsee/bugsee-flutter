@@ -16,6 +16,9 @@ abstract final class NetworkWire {
   /// What the SDK is told produced the event (`mechanism` in `network.json`).
   static const mechanism = 'dart:io';
 
+  /// The mechanism of an exchange the app reported itself (`Bugsee.addNetworkEvent`).
+  static const manualMechanism = 'manual';
+
   /// The oldest an event may claim to be when native stamps it, in milliseconds.
   static const maxAgeMs = 60 * 60 * 1000;
 
@@ -177,18 +180,42 @@ final class NetworkPipeline {
     return bytes;
   }
 
-  /// Called by the capture for every event. Never throws, never waits.
-  void submit(BugseeNetworkEvent event) {
+  /// Called by the capture for every event. Never throws, never waits. Returns whether the queue
+  /// took the event (the filter may still drop it later).
+  bool submit(
+    BugseeNetworkEvent event, {
+    String mechanism = NetworkWire.mechanism,
+  }) {
+    if (dropRedirectStage && event.stage == NetworkStage.redirect) return false;
+    return submitAll(<BugseeNetworkEvent>[event], mechanism: mechanism);
+  }
+
+  /// Queues [events] together or not at all (the stages of one exchange must not be split by a
+  /// full queue). Never throws, never waits.
+  bool submitAll(
+    List<BugseeNetworkEvent> events, {
+    String mechanism = NetworkWire.mechanism,
+  }) {
     try {
-      if (dropRedirectStage && event.stage == NetworkStage.redirect) return;
       if (!policy().accepting) {
-        _droppedNotAccepting++;
-        return;
+        _droppedNotAccepting += events.length;
+        return false;
       }
-      final bytes = estimateBytes(event);
-      if (_queue.length >= maxQueuedEvents ||
-          _queuedBytes + bytes > maxQueuedBytes) {
-        _droppedFull++;
+      var bytes = 0;
+      for (final event in events) {
+        bytes += estimateBytes(event);
+      }
+      if (_queue.length + events.length > maxQueuedEvents ||
+          // An empty queue takes a group over the budget only by what bodies at their cap can
+          // add (2 MiB each, two bytes a unit): the budget protects against a backlog, and
+          // refusing an exchange whose two large bodies exceed it alone would drop traffic.
+          // Oversized headers or URL beyond that allowance are still refused (bounded memory).
+          _queuedBytes + bytes >
+              maxQueuedBytes +
+                  (_queuedBytes > 0
+                      ? 0
+                      : events.length * 2 * NetworkPolicy.maxBodyBytes)) {
+        _droppedFull += events.length;
         if (!_warnedFull) {
           _warnedFull = true;
           _warn(
@@ -196,16 +223,20 @@ final class NetworkPipeline {
             'being dropped (Bugsee.networkCaptureStats counts them)',
           );
         }
-        return;
+        return false;
       }
       // The filter in force NOW travels with the event: one removed or replaced before the event
       // is processed (a toggle in the UI) must not let it through unfiltered.
-      _queue.add(_Queued(event, _filter, _filterTimeout));
+      for (final event in events) {
+        _queue.add(_Queued(event, _filter, _filterTimeout, mechanism));
+      }
       _queuedBytes += bytes;
-      _captured++;
+      _captured += events.length;
       _schedule();
+      return true;
     } catch (_) {
       // Capture must never throw into the app.
+      return false;
     }
   }
 
@@ -332,7 +363,7 @@ final class NetworkPipeline {
       }
       event = next;
     }
-    return _toMessage(original, event);
+    return _toMessage(original, event, queued.mechanism);
   }
 
   /// The wire message. What the filter may change is taken from [filtered]; what describes the
@@ -341,6 +372,7 @@ final class NetworkPipeline {
   NetworkEventMessage? _toMessage(
     BugseeNetworkEvent original,
     BugseeNetworkEvent filtered,
+    String mechanism,
   ) {
     final url = filtered.url;
     if (url.isEmpty) {
@@ -360,7 +392,7 @@ final class NetworkPipeline {
     return NetworkEventMessage(
       id: original.id,
       stage: original.stage.name,
-      mechanism: NetworkWire.mechanism,
+      mechanism: mechanism,
       method: original.method,
       // Whatever a filter did, a URL never leaves with userinfo.
       url: stripFragment(stripUserInfo(url)),
@@ -421,9 +453,12 @@ final class NetworkPipeline {
 
 /// An event waiting in the queue, with the filter that was in force when it was captured.
 final class _Queued {
-  _Queued(this.event, this.filter, this.timeout);
+  _Queued(this.event, this.filter, this.timeout, this.mechanism);
 
   final BugseeNetworkEvent event;
   final BugseeNetworkFilter? filter;
   final Duration timeout;
+
+  /// What the SDK is told produced the event (`NetworkWire.mechanism` or `manualMechanism`).
+  final String mechanism;
 }

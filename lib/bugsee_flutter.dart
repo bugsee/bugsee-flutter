@@ -23,6 +23,7 @@ export 'src/logs/log_event.dart'
         BugseeLogFilter,
         LogCaptureStats,
         logLevelForLoggingValue;
+export 'src/network/network_exchange.dart' show BugseeNetworkExchange;
 export 'src/network/network_event.dart'
     show BugseeNetworkEvent, BugseeNetworkFilter, NetworkStage, NoBodyReason;
 export 'src/network/network_pipeline.dart' show NetworkCaptureStats;

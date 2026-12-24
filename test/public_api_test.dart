@@ -51,6 +51,7 @@ void main() {
       'LogCaptureStats',
       'logLevelForLoggingValue',
     ],
+    'src/network/network_exchange.dart': ['BugseeNetworkExchange'],
     'src/network/network_event.dart': [
       'BugseeNetworkEvent',
       'BugseeNetworkFilter',
@@ -245,6 +246,7 @@ void main() {
         'lifecycleEvents',
         'installNetworkCapture',
         'uninstallNetworkCapture',
+        'addNetworkEvent',
         'networkCaptureInstalled',
         'setNetworkFilter',
         'networkFilter',
@@ -547,6 +549,22 @@ void main() {
           'timings',
           'copy',
           'monotonicUs',
+        },
+      ),
+      'BugseeNetworkExchange': (
+        'src/network/network_exchange.dart',
+        {
+          'BugseeNetworkExchange',
+          'method',
+          'url',
+          'requestHeaders',
+          'requestBody',
+          'statusCode',
+          'responseHeaders',
+          'responseBody',
+          'error',
+          'startTime',
+          'duration',
         },
       ),
       'NetworkStage': (

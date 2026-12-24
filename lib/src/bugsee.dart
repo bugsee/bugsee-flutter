@@ -179,8 +179,9 @@ abstract final class Bugsee {
   /// **The app terminates** right after the call (the native side throws an uncaught exception
   /// from a later turn of the main thread). The returned future may never complete, so do not
   /// rely on any code after `await Bugsee.testNativeCrash()`. The report is sent on the next
-  /// launch. Launch the SDK first and wait for [waitUntilLaunched] to return `true` (on iOS `launch` can answer `deferred`), with crash detection on: without it the app still
-  /// crashes but there is nothing to record the crash. Call it from a debug or test build only.
+  /// launch. Launch the SDK first and wait for [waitUntilLaunched] to return `true` (on iOS
+  /// `launch` can answer `deferred`), with crash detection on: without it the app still crashes
+  /// but there is nothing to record the crash. Call it from a debug or test build only.
   ///
   /// Android records the crash in any build. On iOS the crash is recorded only on a real device
   /// with no debugger attached: stop `flutter run` (or detach), start the app from the home

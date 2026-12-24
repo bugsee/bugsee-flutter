@@ -113,6 +113,8 @@ public class BugseeFlutterPlugin
     private SecurePlacement placement;
     /** Identifies this engine's Dart isolate in {@link ReportHandlerPipeline}. */
     private final Object reportOwner = new Object();
+    /** Identifies this engine's Dart isolate in {@link BreadcrumbFilterPipeline}. */
+    private final Object breadcrumbOwner = new Object();
 
     @Override
     public void onAttachedToEngine(@NonNull final FlutterPluginBinding binding) {
@@ -136,6 +138,8 @@ public class BugseeFlutterPlugin
         ViewHierarchyStore.shared().setRefresher(BugseeFlutterPlugin::refreshForViewHierarchy);
         ViewHierarchyStore.shared().setBlackoutGate(BugseeFlutterPlugin::flutterDisplayBlanked);
         ReportHandlerPipeline.shared().attach(reportOwner, this::sendReportRequest);
+        // No filter until Dart sets one (`setBreadcrumbFilterEnabled`).
+        BreadcrumbFilterPipeline.shared().attach(breadcrumbOwner, this::sendBreadcrumbRequest);
         // No activity yet: where the view is is not known, so cover rather than guess.
         store.setPlacement(owner, SecurePlacement.IMPLICIT_VIEW_ID,
                 SecureRectangleStore.Placement.UNKNOWN);
@@ -206,6 +210,8 @@ public class BugseeFlutterPlugin
         }
         // Completes what was handed to this engine's Dart: nothing else knows those handles.
         ReportHandlerPipeline.shared().detach(reportOwner);
+        // Its open breadcrumb questions are dropped; the SDK's filter stays (fail closed).
+        BreadcrumbFilterPipeline.shared().detach(breadcrumbOwner);
         // Its created report, if any, goes with it; another engine's does not.
         FILES.reset(reportOwner);
         // The engine's UI is gone; there is nothing left of it to hide.
@@ -834,6 +840,65 @@ public class BugseeFlutterPlugin
     public Boolean addBreadcrumb(@NonNull final Messages.BreadcrumbMessage crumb) {
         return facade(sdk -> FacadeOps.addBreadcrumb(sdk, crumb.getCategory(), crumb.getLevel(),
                 crumb.getMessage(), crumb.getType(), crumb.getData()));
+    }
+
+    /** Runs on the platform thread (the pipeline posts it there). Never waits for the reply. */
+    private void sendBreadcrumbRequest(
+            @NonNull final BreadcrumbFilterPipeline.Request request,
+            @NonNull final Runnable unreachable
+    ) {
+        final BinaryMessenger current = messenger;
+        if (current == null) {
+            unreachable.run();
+            return;
+        }
+        final BreadcrumbFilterPipeline.Crumb crumb = request.crumb;
+        final Messages.BreadcrumbFilterRequestMessage message =
+                new Messages.BreadcrumbFilterRequestMessage.Builder()
+                        .setRequestId(request.id)
+                        .setCategory(crumb.category)
+                        .setLevel(crumb.level)
+                        .setMessage(crumb.message)
+                        .setType(crumb.type)
+                        .setData(crumb.data)
+                        .build();
+        new Messages.BugseeBridgeFlutterApi(current).onBreadcrumbFilterRequest(
+                message,
+                new Messages.VoidResult() {
+                    @Override
+                    public void success() {
+                        // Delivered. The SDK's callback runs when Dart answers.
+                    }
+
+                    @Override
+                    public void error(@NonNull final Throwable error) {
+                        // No Dart filter (hot restart, teardown): drop the crumb, now.
+                        Log.w(TAG, "breadcrumb filter request not delivered: "
+                                + error.getClass().getName());
+                        unreachable.run();
+                    }
+                });
+    }
+
+    @Override
+    public void setBreadcrumbFilterEnabled(@NonNull final Boolean enabled) {
+        try {
+            BreadcrumbFilterPipeline.shared().setEnabled(breadcrumbOwner, enabled);
+        } catch (final RuntimeException e) {
+            throw new Messages.FlutterError(FacadeOps.SDK_ERROR,
+                    "setBreadcrumbFilter: the SDK threw " + e.getClass().getName(), null);
+        }
+    }
+
+    @NonNull
+    @Override
+    public Boolean answerBreadcrumbFilter(
+            @NonNull final String requestId,
+            @Nullable final Messages.BreadcrumbMessage crumb
+    ) {
+        return BreadcrumbFilterPipeline.shared().answer(requestId, crumb == null ? null
+                : new BreadcrumbFilterPipeline.Crumb(crumb.getCategory(), crumb.getLevel(),
+                        crumb.getMessage(), crumb.getType(), crumb.getData()));
     }
 
     @Override

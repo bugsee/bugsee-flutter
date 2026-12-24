@@ -1,4 +1,5 @@
-// A breadcrumb the app records itself. Public.
+// A breadcrumb the app records itself, and the filter that sees every breadcrumb. Public.
+import 'dart:async';
 
 /// How serious a breadcrumb is.
 ///
@@ -49,3 +50,22 @@ final class BugseeBreadcrumb {
   /// Extra values for the entry.
   final Map<String, Object?>? data;
 }
+
+/// The app's breadcrumb filter ([Bugsee.setBreadcrumbFilter]): receives each breadcrumb before it is
+/// recorded, and returns it (possibly edited, as a new [BugseeBreadcrumb]) to keep it, or `null` to
+/// drop it. May be asynchronous.
+///
+/// It sees the breadcrumbs the SDK makes itself (Android's `http` ones keep the URL's query string)
+/// and the ones [Bugsee.addBreadcrumb] adds. **It fails closed**: a filter that throws, returns
+/// anything but a valid [BugseeBreadcrumb] or `null`, or has not answered within
+/// 8 seconds drops the breadcrumb; the original is never recorded after a
+/// failure. Keep it quick and do not call [Bugsee.addBreadcrumb] from it (that breadcrumb would be
+/// filtered too).
+typedef BugseeBreadcrumbFilter = FutureOr<BugseeBreadcrumb?> Function(
+  BugseeBreadcrumb breadcrumb,
+);
+
+/// How long a [BugseeBreadcrumbFilter] gets to answer, then the breadcrumb is dropped. Shorter than
+/// native's own deadline (9 s, inside the iOS SDK's 10 s): `test/breadcrumb_filter_drift_test.dart`
+/// compares them.
+const Duration breadcrumbFilterDartDeadline = Duration(milliseconds: 8000);

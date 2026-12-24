@@ -1042,6 +1042,73 @@ struct BreadcrumbMessage: Hashable, CustomStringConvertible {
   }
 }
 
+/// One breadcrumb the SDK asks the app's Dart filter about (`Bugsee.setBreadcrumbFilter`).
+/// [requestId] is opaque and names the question in [BugseeBridgeHostApi.answerBreadcrumbFilter].
+/// [level] is the NAME (as in [BreadcrumbMessage]; native maps its own numbers, and drops the crumb
+/// when it cannot name one). [data] holds only what the standard codec carries (null, bool, number,
+/// String, List, Map with String keys): a crumb whose data holds anything else is dropped natively,
+/// never sent.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct BreadcrumbFilterRequestMessage: Hashable, CustomStringConvertible {
+  var requestId: String
+  var category: String
+  var level: String
+  var message: String
+  var type: String
+  var data: [String: Any?]? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> BreadcrumbFilterRequestMessage? {
+    let requestId = pigeonVar_list[0] as! String
+    let category = pigeonVar_list[1] as! String
+    let level = pigeonVar_list[2] as! String
+    let message = pigeonVar_list[3] as! String
+    let type = pigeonVar_list[4] as! String
+    let data: [String: Any?]? = nilOrValue(pigeonVar_list[5])
+
+    return BreadcrumbFilterRequestMessage(
+      requestId: requestId,
+      category: category,
+      level: level,
+      message: message,
+      type: type,
+      data: data
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      requestId,
+      category,
+      level,
+      message,
+      type,
+      data,
+    ]
+  }
+  static func == (lhs: BreadcrumbFilterRequestMessage, rhs: BreadcrumbFilterRequestMessage) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.requestId, rhs.requestId) && MessagesPigeonInternal.deepEquals(lhs.category, rhs.category) && MessagesPigeonInternal.deepEquals(lhs.level, rhs.level) && MessagesPigeonInternal.deepEquals(lhs.message, rhs.message) && MessagesPigeonInternal.deepEquals(lhs.type, rhs.type) && MessagesPigeonInternal.deepEquals(lhs.data, rhs.data)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("BreadcrumbFilterRequestMessage")
+    MessagesPigeonInternal.deepHash(value: requestId, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: category, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: level, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: message, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: type, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: data, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "BreadcrumbFilterRequestMessage(requestId: \(String(describing: requestId)), category: \(String(describing: category)), level: \(String(describing: level)), message: \(String(describing: message)), type: \(String(describing: type)), data: \(String(describing: data)))"
+  }
+}
+
 /// One line of Dart output the log capture (Phase 5d: `print`, `debugPrint`, `Bugsee.forwardLog`)
 /// hands to the SDK. Strings and integers only (no Pigeon enum: Pigeon sends an ordinal).
 ///
@@ -1273,8 +1340,10 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
     case 141:
       return BreadcrumbMessage.fromList(self.readValue() as! [Any?])
     case 142:
-      return LogLineMessage.fromList(self.readValue() as! [Any?])
+      return BreadcrumbFilterRequestMessage.fromList(self.readValue() as! [Any?])
     case 143:
+      return LogLineMessage.fromList(self.readValue() as! [Any?])
+    case 144:
       return NetworkEventMessage.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -1323,11 +1392,14 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? BreadcrumbMessage {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? LogLineMessage {
+    } else if let value = value as? BreadcrumbFilterRequestMessage {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? NetworkEventMessage {
+    } else if let value = value as? LogLineMessage {
       super.writeByte(143)
+      super.writeValue(value.toList())
+    } else if let value = value as? NetworkEventMessage {
+      super.writeByte(144)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -1490,6 +1562,17 @@ protocol BugseeBridgeHostApi {
   /// (`capture.breadcrumbs`, default off on both SDKs), the SDK is not launched or made no crumb.
   /// Handing it over is not proof it was recorded (the app's breadcrumb filter may drop it).
   func addBreadcrumb(breadcrumb: BreadcrumbMessage) throws -> Bool
+  /// Dart has (true) or no longer has (false) a breadcrumb filter. The first `true` of the process
+  /// installs the SDK's own breadcrumb filter; a `false` removes it when no engine has one. Throws a
+  /// PlatformException (`sdk-error`) when the SDK refuses, and then nothing changed. `false` also
+  /// answers (drops) every question this engine has not been answered yet. The SDK's filter stays
+  /// installed while an engine detaches or restarts: until a Dart filter is set again, every crumb is
+  /// dropped (fail closed), never recorded unfiltered.
+  func setBreadcrumbFilterEnabled(enabled: Bool) throws
+  /// Dart's answer to one [BreadcrumbFilterRequestMessage]: the crumb to record (possibly edited), or
+  /// null to drop it. A late answer (native already dropped the crumb at its deadline) is ignored.
+  /// Returns whether the answer was still wanted.
+  func answerBreadcrumbFilter(requestId: String, crumb: BreadcrumbMessage?) throws -> Bool
   /// [severity] is the SDK's internal integer (1..5) or null for unset. [fields] are the extra
   /// rows as a FLAT list `[key, value, key, value, ...]` (even length): a Pigeon map decodes to a
   /// hash map and loses the order, which Android's SDK preserves when given an ordered map (iOS's
@@ -2417,6 +2500,46 @@ class BugseeBridgeHostApiSetup {
     } else {
       addBreadcrumbChannel.setMessageHandler(nil)
     }
+    /// Dart has (true) or no longer has (false) a breadcrumb filter. The first `true` of the process
+    /// installs the SDK's own breadcrumb filter; a `false` removes it when no engine has one. Throws a
+    /// PlatformException (`sdk-error`) when the SDK refuses, and then nothing changed. `false` also
+    /// answers (drops) every question this engine has not been answered yet. The SDK's filter stays
+    /// installed while an engine detaches or restarts: until a Dart filter is set again, every crumb is
+    /// dropped (fail closed), never recorded unfiltered.
+    let setBreadcrumbFilterEnabledChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.setBreadcrumbFilterEnabled\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setBreadcrumbFilterEnabledChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let enabledArg = args[0] as! Bool
+        do {
+          try api.setBreadcrumbFilterEnabled(enabled: enabledArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setBreadcrumbFilterEnabledChannel.setMessageHandler(nil)
+    }
+    /// Dart's answer to one [BreadcrumbFilterRequestMessage]: the crumb to record (possibly edited), or
+    /// null to drop it. A late answer (native already dropped the crumb at its deadline) is ignored.
+    /// Returns whether the answer was still wanted.
+    let answerBreadcrumbFilterChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.answerBreadcrumbFilter\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      answerBreadcrumbFilterChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let requestIdArg = args[0] as! String
+        let crumbArg: BreadcrumbMessage? = nilOrValue(args[1])
+        do {
+          let result = try api.answerBreadcrumbFilter(requestId: requestIdArg, crumb: crumbArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      answerBreadcrumbFilterChannel.setMessageHandler(nil)
+    }
     /// [severity] is the SDK's internal integer (1..5) or null for unset. [fields] are the extra
     /// rows as a FLAT list `[key, value, key, value, ...]` (even length): a Pigeon map decodes to a
     /// hash map and loses the order, which Android's SDK preserves when given an ordered map (iOS's
@@ -2658,6 +2781,10 @@ protocol BugseeBridgeFlutterApiProtocol {
   /// deadline passes, or when this call fails (Dart not listening). Never
   /// delivered while the SDK says the process is terminating.
   @MainActor func onReportHandlerRequest(request requestArg: ReportHandlerRequestMessage) async throws
+  /// The SDK asks the breadcrumb filter. Native does NOT wait for this call's reply: it answers the
+  /// SDK itself (the crumb dropped) at its deadline, when this call fails (Dart not listening) or when
+  /// Dart answers with `answerBreadcrumbFilter`.
+  @MainActor func onBreadcrumbFilterRequest(request requestArg: BreadcrumbFilterRequestMessage) async throws
 }
 class BugseeBridgeFlutterApi: BugseeBridgeFlutterApiProtocol {
   private let binaryMessenger: FlutterBinaryMessenger
@@ -2696,6 +2823,29 @@ class BugseeBridgeFlutterApi: BugseeBridgeFlutterApiProtocol {
   @MainActor func onReportHandlerRequest(request requestArg: ReportHandlerRequestMessage) async throws {
     return try await withCheckedThrowingContinuation { continuation in
       let channelName: String = "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeFlutterApi.onReportHandlerRequest\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage([requestArg] as [Any?]) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+  /// The SDK asks the breadcrumb filter. Native does NOT wait for this call's reply: it answers the
+  /// SDK itself (the crumb dropped) at its deadline, when this call fails (Dart not listening) or when
+  /// Dart answers with `answerBreadcrumbFilter`.
+  @MainActor func onBreadcrumbFilterRequest(request requestArg: BreadcrumbFilterRequestMessage) async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeFlutterApi.onBreadcrumbFilterRequest\(messageChannelSuffix)"
       let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
       channel.sendMessage([requestArg] as [Any?]) { response in
         guard let listResponse = response as? [Any?] else {

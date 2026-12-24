@@ -245,9 +245,24 @@ abstract final class Bugsee {
   /// it; `false` means it was not: breadcrumb capture is off (**the default on both SDKs**: enable
   /// it with `BugseeOptions(captureBreadcrumbs: true)`), or the SDK is not launching or launched
   /// (before launch, and after [stop]). Handing it over
-  /// is not proof it is recorded (the app's breadcrumb filter, set natively, may drop it).
+  /// is not proof it is recorded (a breadcrumb filter, [setBreadcrumbFilter] or one set natively, may drop it).
   static Future<bool> addBreadcrumb(BugseeBreadcrumb breadcrumb) =>
       _runtime.addBreadcrumb(breadcrumb);
+
+  /// Sets the filter every breadcrumb passes before it is recorded; `null` removes it. A later call
+  /// replaces it. Use it to redact: the breadcrumbs the SDK makes itself (with `captureBreadcrumbs`
+  /// on, Android's `http` ones keep the URL's query string: see `doc/network.md`) and the ones
+  /// [addBreadcrumb] adds. The filter returns the breadcrumb (as a new [BugseeBreadcrumb] if edited)
+  /// or `null` to drop it, and may be async.
+  ///
+  /// **Fails closed**: a filter that throws, returns something invalid or takes longer than
+  /// 8 seconds drops that breadcrumb, and so does an app with no Dart filter
+  /// running (an engine detached, a hot restart) once one was set: nothing is recorded unfiltered.
+  /// Only while a filter is set does the plugin install the SDK's own breadcrumb filter, so an app
+  /// that sets none natively keeps that slot; one that sets its own native filter after this
+  /// replaces it. Each breadcrumb is one round trip to Dart: keep the filter quick.
+  static Future<void> setBreadcrumbFilter(BugseeBreadcrumbFilter? filter) =>
+      _runtime.setBreadcrumbFilter(filter);
 
   // ---- Notifications, blackout, reports ---------------------------------------------------------
 

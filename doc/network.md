@@ -181,7 +181,10 @@ and a binary body is counted and never copied:
    verbatim** (`?token=abc123` stays, by the SDK's design: "sanitization is the responsibility of the user's
    `setBreadcrumbFilter`", `BreadcrumbNetworkRequest.java`; it is the same for traffic the SDK intercepts itself) while iOS
    applies the query sanitizer to it (`?token=%3Credacted%3E`). A Dart filter runs first, so redacting the URL there
-   protects the breadcrumb on both platforms; `setBreadcrumbFilter` is not exposed by this plugin (a native breadcrumb filter set by the app still applies).
+   protects the breadcrumb on both platforms. For the breadcrumbs the SDK makes by other means, and the ones the app adds, set `Bugsee.setBreadcrumbFilter`
+   (a Dart, fail-closed filter: a throw or no answer drops the crumb, see `doc/api-surface.md`): it sees the crumb the SDK is about to record, so
+   it can strip the query from an Android `http` crumb. The plugin installs the SDK's breadcrumb filter only while that Dart filter is set; a native filter
+   the app sets itself replaces it, and one set before it is replaced by it.
 7. The default sanitizer's rules are the SDK's and **differ per platform** (measured: the same `x-session: s1` request header
    was redacted on Android and kept on iOS; `authorization`, `set-cookie`, the `token` query parameter and JSON `token` /
    `password` values were redacted on both). Redact in the Dart filter what must be hidden on both.

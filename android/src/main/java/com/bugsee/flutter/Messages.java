@@ -2592,6 +2592,206 @@ public class Messages {
   }
 
   /**
+   * One breadcrumb the SDK asks the app's Dart filter about (`Bugsee.setBreadcrumbFilter`).
+   * [requestId] is opaque and names the question in [BugseeBridgeHostApi.answerBreadcrumbFilter].
+   * [level] is the NAME (as in [BreadcrumbMessage]; native maps its own numbers, and drops the crumb
+   * when it cannot name one). [data] holds only what the standard codec carries (null, bool, number,
+   * String, List, Map with String keys): a crumb whose data holds anything else is dropped natively,
+   * never sent.
+   *
+   * Generated class from Pigeon that represents data sent in messages.
+   */
+  public static final class BreadcrumbFilterRequestMessage {
+    private @NonNull String requestId;
+
+    public @NonNull String getRequestId() {
+      return requestId;
+    }
+
+    public void setRequestId(@NonNull String setterArg) {
+      if (setterArg == null) {
+        throw new IllegalStateException("Nonnull field \"requestId\" is null.");
+      }
+      this.requestId = setterArg;
+    }
+
+    private @NonNull String category;
+
+    public @NonNull String getCategory() {
+      return category;
+    }
+
+    public void setCategory(@NonNull String setterArg) {
+      if (setterArg == null) {
+        throw new IllegalStateException("Nonnull field \"category\" is null.");
+      }
+      this.category = setterArg;
+    }
+
+    private @NonNull String level;
+
+    public @NonNull String getLevel() {
+      return level;
+    }
+
+    public void setLevel(@NonNull String setterArg) {
+      if (setterArg == null) {
+        throw new IllegalStateException("Nonnull field \"level\" is null.");
+      }
+      this.level = setterArg;
+    }
+
+    private @NonNull String message;
+
+    public @NonNull String getMessage() {
+      return message;
+    }
+
+    public void setMessage(@NonNull String setterArg) {
+      if (setterArg == null) {
+        throw new IllegalStateException("Nonnull field \"message\" is null.");
+      }
+      this.message = setterArg;
+    }
+
+    private @NonNull String type;
+
+    public @NonNull String getType() {
+      return type;
+    }
+
+    public void setType(@NonNull String setterArg) {
+      if (setterArg == null) {
+        throw new IllegalStateException("Nonnull field \"type\" is null.");
+      }
+      this.type = setterArg;
+    }
+
+    private @Nullable Map<String, Object> data;
+
+    public @Nullable Map<String, Object> getData() {
+      return data;
+    }
+
+    public void setData(@Nullable Map<String, Object> setterArg) {
+      this.data = setterArg;
+    }
+
+    /** Constructor is non-public to enforce null safety; use Builder. */
+    BreadcrumbFilterRequestMessage() {}
+
+    @Override
+    public boolean equals(Object o) {
+      if (this == o) { return true; }
+      if (o == null || getClass() != o.getClass()) { return false; }
+      BreadcrumbFilterRequestMessage that = (BreadcrumbFilterRequestMessage) o;
+      return pigeonDeepEquals(requestId, that.requestId) && pigeonDeepEquals(category, that.category) && pigeonDeepEquals(level, that.level) && pigeonDeepEquals(message, that.message) && pigeonDeepEquals(type, that.type) && pigeonDeepEquals(data, that.data);
+    }
+
+    @Override
+    public int hashCode() {
+      Object[] fields = new Object[] {getClass(), requestId, category, level, message, type, data};
+      return pigeonDeepHashCode(fields);
+    }
+
+    @Override
+    public String toString() {
+      return "BreadcrumbFilterRequestMessage{" + "requestId=" + requestId + ", " + "category=" + category + ", " + "level=" + level + ", " + "message=" + message + ", " + "type=" + type + ", " + "data=" + data + "}";
+    }
+
+    public static final class Builder {
+
+      private @Nullable String requestId;
+
+      @CanIgnoreReturnValue
+      public @NonNull Builder setRequestId(@NonNull String setterArg) {
+        this.requestId = setterArg;
+        return this;
+      }
+
+      private @Nullable String category;
+
+      @CanIgnoreReturnValue
+      public @NonNull Builder setCategory(@NonNull String setterArg) {
+        this.category = setterArg;
+        return this;
+      }
+
+      private @Nullable String level;
+
+      @CanIgnoreReturnValue
+      public @NonNull Builder setLevel(@NonNull String setterArg) {
+        this.level = setterArg;
+        return this;
+      }
+
+      private @Nullable String message;
+
+      @CanIgnoreReturnValue
+      public @NonNull Builder setMessage(@NonNull String setterArg) {
+        this.message = setterArg;
+        return this;
+      }
+
+      private @Nullable String type;
+
+      @CanIgnoreReturnValue
+      public @NonNull Builder setType(@NonNull String setterArg) {
+        this.type = setterArg;
+        return this;
+      }
+
+      private @Nullable Map<String, Object> data;
+
+      @CanIgnoreReturnValue
+      public @NonNull Builder setData(@Nullable Map<String, Object> setterArg) {
+        this.data = setterArg;
+        return this;
+      }
+
+      public @NonNull BreadcrumbFilterRequestMessage build() {
+        BreadcrumbFilterRequestMessage pigeonReturn = new BreadcrumbFilterRequestMessage();
+        pigeonReturn.setRequestId(requestId);
+        pigeonReturn.setCategory(category);
+        pigeonReturn.setLevel(level);
+        pigeonReturn.setMessage(message);
+        pigeonReturn.setType(type);
+        pigeonReturn.setData(data);
+        return pigeonReturn;
+      }
+    }
+
+    @NonNull
+    ArrayList<Object> toList() {
+      ArrayList<Object> toListResult = new ArrayList<>(6);
+      toListResult.add(requestId);
+      toListResult.add(category);
+      toListResult.add(level);
+      toListResult.add(message);
+      toListResult.add(type);
+      toListResult.add(data);
+      return toListResult;
+    }
+
+    static @NonNull BreadcrumbFilterRequestMessage fromList(@NonNull ArrayList<Object> pigeonVar_list) {
+      BreadcrumbFilterRequestMessage pigeonResult = new BreadcrumbFilterRequestMessage();
+      Object requestId = pigeonVar_list.get(0);
+      pigeonResult.setRequestId((String) requestId);
+      Object category = pigeonVar_list.get(1);
+      pigeonResult.setCategory((String) category);
+      Object level = pigeonVar_list.get(2);
+      pigeonResult.setLevel((String) level);
+      Object message = pigeonVar_list.get(3);
+      pigeonResult.setMessage((String) message);
+      Object type = pigeonVar_list.get(4);
+      pigeonResult.setType((String) type);
+      Object data = pigeonVar_list.get(5);
+      pigeonResult.setData((Map<String, Object>) data);
+      return pigeonResult;
+    }
+  }
+
+  /**
    * One line of Dart output the log capture (Phase 5d: `print`, `debugPrint`, `Bugsee.forwardLog`)
    * hands to the SDK. Strings and integers only (no Pigeon enum: Pigeon sends an ordinal).
    *
@@ -3238,8 +3438,10 @@ public class Messages {
         case (byte) 141:
           return BreadcrumbMessage.fromList((ArrayList<Object>) readValue(buffer));
         case (byte) 142:
-          return LogLineMessage.fromList((ArrayList<Object>) readValue(buffer));
+          return BreadcrumbFilterRequestMessage.fromList((ArrayList<Object>) readValue(buffer));
         case (byte) 143:
+          return LogLineMessage.fromList((ArrayList<Object>) readValue(buffer));
+        case (byte) 144:
           return NetworkEventMessage.fromList((ArrayList<Object>) readValue(buffer));
         default:
           return super.readValueOfType(type, buffer);
@@ -3287,11 +3489,14 @@ public class Messages {
       } else if (value instanceof BreadcrumbMessage) {
         stream.write(141);
         writeValue(stream, ((BreadcrumbMessage) value).toList());
-      } else if (value instanceof LogLineMessage) {
+      } else if (value instanceof BreadcrumbFilterRequestMessage) {
         stream.write(142);
+        writeValue(stream, ((BreadcrumbFilterRequestMessage) value).toList());
+      } else if (value instanceof LogLineMessage) {
+        stream.write(143);
         writeValue(stream, ((LogLineMessage) value).toList());
       } else if (value instanceof NetworkEventMessage) {
-        stream.write(143);
+        stream.write(144);
         writeValue(stream, ((NetworkEventMessage) value).toList());
       } else {
         super.writeValue(stream, value);
@@ -3544,6 +3749,22 @@ public class Messages {
      */
     @NonNull 
     Boolean addBreadcrumb(@NonNull BreadcrumbMessage breadcrumb);
+    /**
+     * Dart has (true) or no longer has (false) a breadcrumb filter. The first `true` of the process
+     * installs the SDK's own breadcrumb filter; a `false` removes it when no engine has one. Throws a
+     * PlatformException (`sdk-error`) when the SDK refuses, and then nothing changed. `false` also
+     * answers (drops) every question this engine has not been answered yet. The SDK's filter stays
+     * installed while an engine detaches or restarts: until a Dart filter is set again, every crumb is
+     * dropped (fail closed), never recorded unfiltered.
+     */
+    void setBreadcrumbFilterEnabled(@NonNull Boolean enabled);
+    /**
+     * Dart's answer to one [BreadcrumbFilterRequestMessage]: the crumb to record (possibly edited), or
+     * null to drop it. A late answer (native already dropped the crumb at its deadline) is ignored.
+     * Returns whether the answer was still wanted.
+     */
+    @NonNull 
+    Boolean answerBreadcrumbFilter(@NonNull String requestId, @Nullable BreadcrumbMessage crumb);
     /**
      * [severity] is the SDK's internal integer (1..5) or null for unset. [fields] are the extra
      * rows as a FLAT list `[key, value, key, value, ...]` (even length): a Pigeon map decodes to a
@@ -4839,6 +5060,53 @@ public class Messages {
       {
         BasicMessageChannel<Object> channel =
             new BasicMessageChannel<>(
+                binaryMessenger, "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.setBreadcrumbFilterEnabled" + messageChannelSuffix, getCodec());
+        if (api != null) {
+          channel.setMessageHandler(
+              (message, reply) -> {
+                ArrayList<Object> wrapped = new ArrayList<>();
+                ArrayList<Object> args = (ArrayList<Object>) message;
+                Boolean enabledArg = (Boolean) args.get(0);
+                try {
+                  api.setBreadcrumbFilterEnabled(enabledArg);
+                  wrapped.add(0, null);
+                }
+ catch (Throwable exception) {
+                  wrapped = wrapError(exception);
+                }
+                reply.reply(wrapped);
+              });
+        } else {
+          channel.setMessageHandler(null);
+        }
+      }
+      {
+        BasicMessageChannel<Object> channel =
+            new BasicMessageChannel<>(
+                binaryMessenger, "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.answerBreadcrumbFilter" + messageChannelSuffix, getCodec());
+        if (api != null) {
+          channel.setMessageHandler(
+              (message, reply) -> {
+                ArrayList<Object> wrapped = new ArrayList<>();
+                ArrayList<Object> args = (ArrayList<Object>) message;
+                String requestIdArg = (String) args.get(0);
+                BreadcrumbMessage crumbArg = (BreadcrumbMessage) args.get(1);
+                try {
+                  Boolean output = api.answerBreadcrumbFilter(requestIdArg, crumbArg);
+                  wrapped.add(0, output);
+                }
+ catch (Throwable exception) {
+                  wrapped = wrapError(exception);
+                }
+                reply.reply(wrapped);
+              });
+        } else {
+          channel.setMessageHandler(null);
+        }
+      }
+      {
+        BasicMessageChannel<Object> channel =
+            new BasicMessageChannel<>(
                 binaryMessenger, "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.relayNotification" + messageChannelSuffix, getCodec());
         if (api != null) {
           channel.setMessageHandler(
@@ -5156,6 +5424,31 @@ public class Messages {
      */
     public void onReportHandlerRequest(@NonNull ReportHandlerRequestMessage requestArg, @NonNull VoidResult result) {
       final String channelName = "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeFlutterApi.onReportHandlerRequest" + messageChannelSuffix;
+      BasicMessageChannel<Object> channel =
+          new BasicMessageChannel<>(
+              binaryMessenger, channelName, getCodec());
+      channel.send(
+          new ArrayList<>(Collections.singletonList(requestArg)),
+          channelReply -> {
+            if (channelReply instanceof List) {
+              List<Object> listReply = (List<Object>) channelReply;
+              if (listReply.size() > 1) {
+                result.error(new FlutterError((String) listReply.get(0), (String) listReply.get(1), listReply.get(2)));
+              } else {
+                result.success();
+              }
+            }  else {
+              result.error(createConnectionError(channelName));
+            } 
+          });
+    }
+    /**
+     * The SDK asks the breadcrumb filter. Native does NOT wait for this call's reply: it answers the
+     * SDK itself (the crumb dropped) at its deadline, when this call fails (Dart not listening) or when
+     * Dart answers with `answerBreadcrumbFilter`.
+     */
+    public void onBreadcrumbFilterRequest(@NonNull BreadcrumbFilterRequestMessage requestArg, @NonNull VoidResult result) {
+      final String channelName = "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeFlutterApi.onBreadcrumbFilterRequest" + messageChannelSuffix;
       BasicMessageChannel<Object> channel =
           new BasicMessageChannel<>(
               binaryMessenger, channelName, getCodec());

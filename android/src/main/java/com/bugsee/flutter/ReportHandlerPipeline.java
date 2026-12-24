@@ -694,7 +694,7 @@ final class ReportHandlerPipeline {
     }
 
     /** The Android main looper. Created on first use, so JUnit never touches it. */
-    private static final class MainThread implements PlatformThread {
+    static final class MainThread implements PlatformThread {
         private volatile android.os.Handler handler;
 
         @Override

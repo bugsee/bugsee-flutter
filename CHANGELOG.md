@@ -3,6 +3,16 @@
 The second beta (a prerelease). Moves to the Bugsee Android SDK 7.7.0, the iOS SDK 7.2.0 and the Bugsee Gradle plugin 4.1.2, and adds the
 `videoIncluded` choice per report. Existing 9.x apps should still stay on 9.x (`doc/migration-from-9x.md`).
 
+### Next release (not yet versioned)
+
+* **`Bugsee.setBreadcrumbFilter`** (`BugseeBreadcrumbFilter`): a Dart filter every breadcrumb passes before it is recorded, to redact the
+  breadcrumbs the SDK makes itself (Android's `http` ones keep the URL's query, `doc/network.md` Privacy 6) and the ones `Bugsee.addBreadcrumb` adds.
+  It returns the breadcrumb (edited or not) or `null` to drop it, and may be async. **It fails closed**: a throw, an invalid return or no answer
+  within 8 s drops the breadcrumb, never records the original. The plugin installs the SDK's own breadcrumb filter (`Bugsee.setBreadcrumbFilter`)
+  only while a Dart filter is set (`setBreadcrumbFilter(null)` removes it), so an app that sets no Dart filter keeps that native slot. This reverses
+  the earlier rule that the native filter slots stay the app's, for breadcrumbs only and only when the app opts in. Each breadcrumb is one round trip
+  to Dart.
+
 ### Features
 
 * `videoIncluded` leaves the captured video out of one report: `Bugsee.upload(..., videoIncluded: false)`,

@@ -352,6 +352,30 @@ class BreadcrumbMessage {
   Map<String, Object?>? data;
 }
 
+/// One breadcrumb the SDK asks the app's Dart filter about (`Bugsee.setBreadcrumbFilter`).
+/// [requestId] is opaque and names the question in [BugseeBridgeHostApi.answerBreadcrumbFilter].
+/// [level] is the NAME (as in [BreadcrumbMessage]; native maps its own numbers, and drops the crumb
+/// when it cannot name one). [data] holds only what the standard codec carries (null, bool, number,
+/// String, List, Map with String keys): a crumb whose data holds anything else is dropped natively,
+/// never sent.
+class BreadcrumbFilterRequestMessage {
+  BreadcrumbFilterRequestMessage({
+    required this.requestId,
+    required this.category,
+    required this.level,
+    required this.message,
+    required this.type,
+    this.data,
+  });
+
+  String requestId;
+  String category;
+  String level;
+  String message;
+  String type;
+  Map<String, Object?>? data;
+}
+
 /// One line of Dart output the log capture (Phase 5d: `print`, `debugPrint`, `Bugsee.forwardLog`)
 /// hands to the SDK. Strings and integers only (no Pigeon enum: Pigeon sends an ordinal).
 ///
@@ -710,6 +734,19 @@ abstract class BugseeBridgeHostApi {
   /// Handing it over is not proof it was recorded (the app's breadcrumb filter may drop it).
   bool addBreadcrumb(BreadcrumbMessage breadcrumb);
 
+  /// Dart has (true) or no longer has (false) a breadcrumb filter. The first `true` of the process
+  /// installs the SDK's own breadcrumb filter; a `false` removes it when no engine has one. Throws a
+  /// PlatformException (`sdk-error`) when the SDK refuses, and then nothing changed. `false` also
+  /// answers (drops) every question this engine has not been answered yet. The SDK's filter stays
+  /// installed while an engine detaches or restarts: until a Dart filter is set again, every crumb is
+  /// dropped (fail closed), never recorded unfiltered.
+  void setBreadcrumbFilterEnabled(bool enabled);
+
+  /// Dart's answer to one [BreadcrumbFilterRequestMessage]: the crumb to record (possibly edited), or
+  /// null to drop it. A late answer (native already dropped the crumb at its deadline) is ignored.
+  /// Returns whether the answer was still wanted.
+  bool answerBreadcrumbFilter(String requestId, BreadcrumbMessage? crumb);
+
   /// [severity] is the SDK's internal integer (1..5) or null for unset. [fields] are the extra
   /// rows as a FLAT list `[key, value, key, value, ...]` (even length): a Pigeon map decodes to a
   /// hash map and loses the order, which Android's SDK preserves when given an ordered map (iOS's
@@ -825,4 +862,9 @@ abstract class BugseeBridgeFlutterApi {
   /// deadline passes, or when this call fails (Dart not listening). Never
   /// delivered while the SDK says the process is terminating.
   void onReportHandlerRequest(ReportHandlerRequestMessage request);
+
+  /// The SDK asks the breadcrumb filter. Native does NOT wait for this call's reply: it answers the
+  /// SDK itself (the crumb dropped) at its deadline, when this call fails (Dart not listening) or when
+  /// Dart answers with `answerBreadcrumbFilter`.
+  void onBreadcrumbFilterRequest(BreadcrumbFilterRequestMessage request);
 }

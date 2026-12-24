@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart'
     show ErrorDescription, FlutterError, FlutterErrorDetails;
 import 'package:flutter/services.dart' show BinaryMessenger;
 
+import '../facade/breadcrumb.dart';
+import '../facade/validation.dart';
 import '../report/report_handler.dart';
 import '../report/report_proxy.dart';
 import '../status.dart';
@@ -23,12 +25,17 @@ export '../report/report_handler.dart' show ReportHandler;
 /// flushes them in order, so `Launching`/`Launched` that happened before Dart
 /// was up are not lost.
 class BugseeBridge implements BugseeBridgeFlutterApi {
-  BugseeBridge({BugseeBridgeHostApi? host, BinaryMessenger? messenger})
-    : _host = host ?? BugseeBridgeHostApi(binaryMessenger: messenger),
-      _messenger = messenger;
+  BugseeBridge({
+    BugseeBridgeHostApi? host,
+    BinaryMessenger? messenger,
+    Duration breadcrumbFilterDeadline = breadcrumbFilterDartDeadline,
+  }) : _host = host ?? BugseeBridgeHostApi(binaryMessenger: messenger),
+       _messenger = messenger,
+       _breadcrumbDeadline = breadcrumbFilterDeadline;
 
   final BugseeBridgeHostApi _host;
   final BinaryMessenger? _messenger;
+  final Duration _breadcrumbDeadline;
   final StreamController<LifecycleEvent> _events =
       StreamController<LifecycleEvent>.broadcast();
   Future<void>? _started;
@@ -298,5 +305,129 @@ class BugseeBridge implements BugseeBridgeFlutterApi {
     } catch (_) {
       // Native completes on its own deadline: nothing more to do from here.
     }
+  }
+
+  // ---- Breadcrumb filter ------------------------------------------------------------------------
+
+  BugseeBreadcrumbFilter? _breadcrumbFilter;
+  Future<void> _filterChain = Future<void>.value();
+
+  /// Sets (or, with `null`, clears) the Dart breadcrumb filter. Native installs the SDK's own filter
+  /// only while one is set. One call at a time, in call order. A failure leaves the previous filter
+  /// in place, both here and natively (one truth).
+  Future<void> setBreadcrumbFilter(BugseeBreadcrumbFilter? filter) {
+    final run = _filterChain.then((_) => _setBreadcrumbFilter(filter));
+    _filterChain = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  Future<void> _setBreadcrumbFilter(BugseeBreadcrumbFilter? filter) async {
+    final previous = _breadcrumbFilter;
+    if (filter == null) {
+      // Native first: while it still has one, a question may arrive and must find the old filter.
+      await _host.setBreadcrumbFilterEnabled(false);
+      _breadcrumbFilter = null;
+      return;
+    }
+    // The receiver and the filter first, then the flag: native must not ask before Dart can answer.
+    _breadcrumbFilter = filter;
+    BugseeBridgeFlutterApi.setUp(this, binaryMessenger: _messenger);
+    try {
+      await _host.setBreadcrumbFilterEnabled(true);
+    } catch (_) {
+      _breadcrumbFilter = previous;
+      rethrow;
+    }
+  }
+
+  @override
+  void onBreadcrumbFilterRequest(BreadcrumbFilterRequestMessage request) {
+    // Native does not wait for this reply: it answers the SDK itself at its deadline.
+    unawaited(_filterBreadcrumb(request));
+  }
+
+  Future<void> _filterBreadcrumb(BreadcrumbFilterRequestMessage request) async {
+    // Fail closed: everything but a valid crumb from the filter is a drop (null).
+    BreadcrumbMessage? answer;
+    final filter = _breadcrumbFilter;
+    if (filter != null) {
+      try {
+        answer = await _runBreadcrumbFilter(filter, request);
+      } catch (error, stack) {
+        answer = null;
+        _reportSafely(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'bugsee_flutter',
+            context: ErrorDescription(
+              'while running the Bugsee breadcrumb filter (the breadcrumb was dropped)',
+            ),
+          ),
+        );
+      }
+    }
+    try {
+      await _host.answerBreadcrumbFilter(request.requestId, answer);
+    } catch (_) {
+      // Native drops the crumb at its own deadline.
+    }
+  }
+
+  Future<BreadcrumbMessage?> _runBreadcrumbFilter(
+    BugseeBreadcrumbFilter filter,
+    BreadcrumbFilterRequestMessage request,
+  ) async {
+    final level = BreadcrumbLevel.fromName(request.level);
+    if (level == null) return null;
+    final input = BugseeBreadcrumb(
+      category: request.category,
+      message: request.message,
+      level: level,
+      type: request.type,
+      data: request.data,
+    );
+    // An explicit timer: the first of the filter's answer, its error or the deadline wins.
+    final done = Completer<Object?>();
+    final timer = Timer(_breadcrumbDeadline, () {
+      if (!done.isCompleted) {
+        done.completeError(
+          TimeoutException(
+            'the breadcrumb filter did not answer',
+            _breadcrumbDeadline,
+          ),
+        );
+      }
+    });
+    Future<Object?>.sync(() => filter(input)).then<void>(
+      (value) {
+        if (!done.isCompleted) done.complete(value);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!done.isCompleted) done.completeError(error, stack);
+      },
+    );
+    final Object? result;
+    try {
+      result = await done.future;
+    } finally {
+      timer.cancel();
+    }
+    if (result == null) return null;
+    if (result is! BugseeBreadcrumb) {
+      throw StateError(
+        'The breadcrumb filter returned a ${result.runtimeType}: it must return a BugseeBreadcrumb '
+        'or null.',
+      );
+    }
+    return BreadcrumbMessage(
+      category: result.category,
+      level: result.level.name,
+      message: result.message,
+      type: result.type,
+      data: result.data == null
+          ? null
+          : copyEventParams(result.data!, path: 'data'),
+    );
   }
 }

@@ -162,6 +162,46 @@ void main() {
       expect(rig.sent, hasLength(4));
     });
 
+    test(
+      'submitAll queues the stages together or not at all (count)',
+      () async {
+        final rig = Rig(maxQueuedEvents: 5, maxBatchEvents: 1);
+        rig.gate = Completer<void>();
+        rig.pipeline.submit(event('first')); // goes in flight
+        await Future<void>.delayed(Duration.zero);
+        for (var i = 0; i < 4; i++) {
+          expect(rig.pipeline.submit(event('q$i')), isTrue);
+        }
+        expect(rig.pipeline.queued, 4);
+        final dropped = rig.pipeline.stats.droppedQueueFull;
+        expect(rig.pipeline.submitAll([event('x'), event('x')]), isFalse);
+        expect(rig.pipeline.queued, 4);
+        expect(rig.pipeline.stats.droppedQueueFull, dropped + 2);
+        expect(rig.pipeline.submitAll([event('y')]), isTrue);
+        rig.gate!.complete();
+        await rig.pipeline.flush();
+      },
+    );
+
+    test(
+      'submitAll queues the stages together or not at all (bytes)',
+      () async {
+        final body = 'x' * 1000;
+        final big = [event('a', body: body), event('a', body: body)];
+        final one = NetworkPipeline.estimateBytes(big.first);
+        final rig = Rig(maxQueuedBytes: one * 2 + one ~/ 2);
+        rig.gate = Completer<void>();
+        expect(rig.pipeline.submitAll(big), isTrue);
+        final queued = rig.pipeline.queued;
+        final dropped = rig.pipeline.stats.droppedQueueFull;
+        expect(rig.pipeline.submitAll(big), isFalse);
+        expect(rig.pipeline.queued, queued);
+        expect(rig.pipeline.stats.droppedQueueFull, dropped + 2);
+        rig.gate!.complete();
+        await rig.pipeline.flush();
+      },
+    );
+
     test('what left the queue frees its room', () async {
       final rig = Rig(maxQueuedEvents: 2, maxBatchEvents: 1);
       rig.pipeline.submit(event('a'));

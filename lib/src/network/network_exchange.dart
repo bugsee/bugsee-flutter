@@ -165,7 +165,7 @@ List<BugseeNetworkEvent> exchangeEvents(
     policy.bodySizeLimit,
   );
   final events = <BugseeNetworkEvent>[
-    BugseeNetworkEvent(
+    stampedNetworkEvent(
       id: id,
       stage: NetworkStage.before,
       method: method,
@@ -182,7 +182,7 @@ List<BugseeNetworkEvent> exchangeEvents(
   if (error != null) {
     final text = scrubErrorText(error.trim());
     events.add(
-      BugseeNetworkEvent(
+      stampedNetworkEvent(
         id: id,
         stage: NetworkStage.error,
         method: method,
@@ -199,7 +199,7 @@ List<BugseeNetworkEvent> exchangeEvents(
       policy.bodySizeLimit,
     );
     events.add(
-      BugseeNetworkEvent(
+      stampedNetworkEvent(
         id: id,
         stage: NetworkStage.complete,
         method: method,

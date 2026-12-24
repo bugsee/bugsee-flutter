@@ -471,7 +471,7 @@ abstract final class Bugsee {
   /// final started = DateTime.now();
   /// try {
   ///   final response = await cupertinoClient.get(uri);
-  ///   Bugsee.addNetworkEvent(BugseeNetworkExchange(
+  ///   await Bugsee.addNetworkEvent(BugseeNetworkExchange(
   ///     method: 'GET',
   ///     url: uri.toString(),
   ///     statusCode: response.statusCode,
@@ -481,7 +481,7 @@ abstract final class Bugsee {
   ///     duration: DateTime.now().difference(started),
   ///   ));
   /// } on Exception catch (e) {
-  ///   Bugsee.addNetworkEvent(BugseeNetworkExchange(
+  ///   await Bugsee.addNetworkEvent(BugseeNetworkExchange(
   ///     method: 'GET',
   ///     url: uri.toString(),
   ///     error: '$e',
@@ -497,7 +497,8 @@ abstract final class Bugsee {
   /// sanitizer (events always require filtering), userinfo and fragment removal in URLs, query
   /// redaction in URL-valued headers, and `capture.network.body-size-limit` (a longer body is
   /// dropped, not cut). It works whether or not [installNetworkCapture] was called. The SDK is told
-  /// the mechanism is `manual`. Do not report an exchange the capture already records (a
+  /// the mechanism is `manual`. The first call (and one right after a status change) waits for the
+  /// SDK's status and options, for at most 2 seconds, then answers `false`. Do not report an exchange the capture already records (a
   /// `dart:io` request), or it appears twice.
   ///
   /// Throws a [BugseeArgumentException] for a clearly invalid exchange (an empty method, a URL

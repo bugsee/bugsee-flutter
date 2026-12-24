@@ -56,9 +56,12 @@ class FakeHost extends BugseeBridgeHostApi {
     return options;
   }
 
+  Completer<void>? addGate;
+
   @override
   Future<int> addNetworkEvents(List<NetworkEventMessage> events) async {
     if (addThrows) throw PlatformException(code: 'not-attached');
+    await addGate?.future;
     batches.add(events);
     return handedOverride >= 0 ? handedOverride : events.length;
   }
@@ -521,6 +524,29 @@ void main() {
       runtime.bridge.onLifecycleEvent(LifecycleEventMessage(name: 'Stopped'));
       await settle();
       expect(await Bugsee.addNetworkEvent(ok()), isFalse);
+    });
+
+    test('is false, and queues nothing, when the queue is full', () async {
+      expect(await Bugsee.addNetworkEvent(ok()), isTrue); // the policy is read
+      host.addGate = Completer<void>(); // the platform thread is busy
+      final pipeline = runtime.network.pipeline;
+      for (var i = 0; i < 2000; i++) {
+        pipeline.submit(
+          BugseeNetworkEvent(
+            id: 'f$i',
+            stage: NetworkStage.before,
+            method: 'GET',
+            url: 'https://h/$i',
+          ),
+        );
+      }
+      final queued = pipeline.queued;
+      final dropped = pipeline.stats.droppedQueueFull;
+      expect(await Bugsee.addNetworkEvent(ok()), isFalse);
+      expect(pipeline.queued, queued);
+      expect(pipeline.stats.droppedQueueFull, dropped + 2);
+      host.addGate!.complete();
+      await pipeline.flush();
     });
 
     test('is false with capture.network off', () async {

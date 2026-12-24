@@ -106,6 +106,7 @@ final class NetworkCaptureService {
     // the read completes would be recorded only to be refused by the SDK's own gate.
     _policy = _policy.notAccepting();
     _listenToStatus();
+    _ensureAttached();
     unawaited(refreshPolicy());
     return true;
   }
@@ -117,13 +118,14 @@ final class NetworkCaptureService {
       if (status != BugseeStatus.launched) _policy = _policy.notAccepting();
       unawaited(refreshPolicy());
     }, onError: (Object _) {});
-    _ensureAttached();
   }
 
   /// Reports an exchange the app observed itself (`Bugsee.addNetworkEvent`). Throws
   /// [BugseeArgumentException] for a clearly invalid one; otherwise never throws. Completes with
   /// whether the pipeline took it (the SDK is launched, `capture.network` is on, the URL is not
   /// Bugsee's own, the queue had room); the filter may still drop it afterwards.
+  static const _manualWait = Duration(seconds: 2);
+
   Future<bool> addExchange(BugseeNetworkExchange exchange) async {
     final uri = validateExchange(exchange);
     try {
@@ -141,11 +143,24 @@ final class NetworkCaptureService {
         _listenToStatus();
         if (!installed) unawaited(refreshPolicy());
       }
+      // Idempotent while it succeeds; tries again after a failed background start.
+      _ensureAttached();
       // A read in flight (the first one, or one a status change started) is waited for: the
       // answer must be about the SDK as it is now. A newer one may follow the one just awaited.
+      // The wait is bounded: the caller's request path must not depend on the platform thread.
+      final deadline = DateTime.now().add(_manualWait);
       Future<void>? pending;
       while ((pending = _refreshing) != null) {
-        await pending;
+        final left = deadline.difference(DateTime.now());
+        if (left <= Duration.zero) return false;
+        var timedOut = false;
+        await pending!.timeout(
+          left,
+          onTimeout: () {
+            timedOut = true;
+          },
+        );
+        if (timedOut) return false;
         if (identical(_refreshing, pending)) _refreshing = null;
       }
       final policy = _policy;

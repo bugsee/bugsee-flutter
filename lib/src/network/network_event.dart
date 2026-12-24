@@ -79,13 +79,28 @@ final class BugseeNetworkEvent {
     this.errorDescription,
     this.redirectedFrom,
     this.timings,
-    @internal DateTime? time,
-    @internal int? monotonicUs,
   }) : headers = headers ?? <String, String>{},
-       // The two clock readings are "now" unless the exchange happened earlier (an exchange the
-       // app reports after the fact, `Bugsee.addNetworkEvent`).
-       time = time ?? DateTime.now(),
-       monotonicUs = monotonicUs ?? monotonicMicros();
+       time = DateTime.now(),
+       monotonicUs = monotonicMicros();
+
+  /// A stage that happened at [time] / [monotonicUs] rather than now (an exchange the app reports
+  /// after the fact, `Bugsee.addNetworkEvent`). Library-private: only [stampedNetworkEvent] reaches it.
+  BugseeNetworkEvent._stamped({
+    required this.id,
+    required this.stage,
+    required this.method,
+    required this.url,
+    required this.headers,
+    required this.body,
+    required this.noBodyReason,
+    required this.size,
+    required this.statusCode,
+    required this.error,
+    required this.errorDescription,
+    required this.timings,
+    required this.time,
+    required this.monotonicUs,
+  });
 
   /// Shared by every stage of one request. Never changes.
   final String id;
@@ -168,6 +183,40 @@ final class BugseeNetworkEvent {
   String toString() =>
       'BugseeNetworkEvent(${stage.name} $method $id status $statusCode)';
 }
+
+/// Builds a stage stamped with when it happened. Internal: the public constructor takes no clock.
+@internal
+BugseeNetworkEvent stampedNetworkEvent({
+  required String id,
+  required NetworkStage stage,
+  required String method,
+  required String url,
+  Map<String, String>? headers,
+  String? body,
+  NoBodyReason? noBodyReason,
+  int size = 0,
+  int statusCode = 0,
+  String? error,
+  String? errorDescription,
+  Map<String, double>? timings,
+  required DateTime time,
+  required int monotonicUs,
+}) => BugseeNetworkEvent._stamped(
+  id: id,
+  stage: stage,
+  method: method,
+  url: url,
+  headers: headers ?? <String, String>{},
+  body: body,
+  noBodyReason: noBodyReason,
+  size: size,
+  statusCode: statusCode,
+  error: error,
+  errorDescription: errorDescription,
+  timings: timings,
+  time: time,
+  monotonicUs: monotonicUs,
+);
 
 /// A network filter: sees every event the Dart capture produced before it is handed to the SDK.
 ///

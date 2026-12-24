@@ -61,6 +61,10 @@ final class BugseeBreadcrumb {
 /// 8 seconds drops the breadcrumb; the original is never recorded after a
 /// failure. Keep it quick and do not call [Bugsee.addBreadcrumb] from it (that breadcrumb would be
 /// filtered too).
+///
+/// Setting it REPLACES a native breadcrumb filter the app installed earlier (on Android also the
+/// manifest `com.bugsee.filter.breadcrumb` one) and `null` leaves no breadcrumb filter: the earlier
+/// one does not come back. Set it before [Bugsee.launch]; breadcrumbs recorded before are unfiltered.
 typedef BugseeBreadcrumbFilter = FutureOr<BugseeBreadcrumb?> Function(
   BugseeBreadcrumb breadcrumb,
 );

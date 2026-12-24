@@ -401,7 +401,10 @@ Know these limits:
   [doc/logs.md](doc/logs.md)). iOS recorded no echo on the simulator.
 - **Android HTTP breadcrumbs** (with `captureBreadcrumbs` on) keep the URL's query as given; the SDK relies on a breadcrumb filter. Redact the
   URL in the network filter, which runs first, and/or set `Bugsee.setBreadcrumbFilter((crumb) => ...)` (return the crumb, edited or not, or `null` to
-  drop it; it fails closed: a throw or no answer in 8 s drops the breadcrumb). The plugin installs the SDK's breadcrumb filter only while you set one.
+  drop it; it fails closed: a throw or no answer in 8 s drops the breadcrumb). The plugin installs the SDK's breadcrumb filter only while you set one, and the SDK has one slot:
+  **setting a Dart filter replaces a native breadcrumb filter you installed earlier** (on Android also the manifest `com.bugsee.filter.breadcrumb` one, for the rest of the process),
+  and `setBreadcrumbFilter(null)` leaves no breadcrumb filter (install your native one again). Call it **before `Bugsee.launch`**; breadcrumbs recorded earlier (Android auto-init)
+  are not filtered. Each dropped breadcrumb costs Android one pooled entry for the session (SDK-side).
 - **Secure views** do not cover a region's first frame, pixels drawn outside its subtree (an `Overlay` magnifier or tooltip), and are
   verified in portrait on iOS only; see the widget's dartdoc.
 - Nothing is recorded, and nothing is queued, before the SDK is launching or launched.

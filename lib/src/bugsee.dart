@@ -259,8 +259,18 @@ abstract final class Bugsee {
   /// 8 seconds drops that breadcrumb, and so does an app with no Dart filter
   /// running (an engine detached, a hot restart) once one was set: nothing is recorded unfiltered.
   /// Only while a filter is set does the plugin install the SDK's own breadcrumb filter, so an app
-  /// that sets none natively keeps that slot; one that sets its own native filter after this
-  /// replaces it. Each breadcrumb is one round trip to Dart: keep the filter quick.
+  /// that sets none keeps its native one. **Setting a Dart filter REPLACES a native breadcrumb
+  /// filter the app installed earlier** (on Android also the manifest one,
+  /// `com.bugsee.filter.breadcrumb`, which then stops applying for the process), the SDK has one
+  /// slot and the plugin cannot read the old one back; and **`null` leaves NO breadcrumb filter**
+  /// (it does not bring the earlier one back): the app must install its native filter again. A
+  /// native filter set after this replaces it too.
+  ///
+  /// **When**: call it BEFORE [launch]; both SDKs keep a filter set before launch (read from SDK
+  /// source, not device-measured). Breadcrumbs recorded before the call (Android auto-init) are not
+  /// filtered. Each dropped breadcrumb costs Android one pooled entry for the session (SDK-side;
+  /// the SDK falls back to normal allocation). Each breadcrumb is one round trip to Dart: keep the
+  /// filter quick.
   static Future<void> setBreadcrumbFilter(BugseeBreadcrumbFilter? filter) =>
       _runtime.setBreadcrumbFilter(filter);
 

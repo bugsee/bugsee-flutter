@@ -77,7 +77,7 @@ long form of everything below), `doc/api-surface.md`, `doc/verification.md` (dev
   the original output always happens first; the SDKs have NO log sanitizer and Android's logcat capture echoes `print` raw (the Dart filter does not
   cover it: documented). Wire in `test/fixtures/log_wire.json`, `test/logs_drift_test.dart`. Do not rename `NetworkChannelHolder` without the guards.
 - **Breadcrumb filter** (`Bugsee.setBreadcrumbFilter`, the one native filter slot the plugin takes: breadcrumbs only, only while the app sets a Dart filter; every other
-  native filter slot stays the app's): FAIL CLOSED (a throw, a wrong return, no answer within the deadline, no engine with a filter, a full queue drops the crumb; the SDK's
+  native filter slot stays the app's; setting it REPLACES a native breadcrumb filter set earlier (Android: also the manifest one) and `null` leaves none, unreadable so not restorable; set before `launch`): FAIL CLOSED (a throw, a wrong return, no answer within the deadline, no engine with a filter, a full queue drops the crumb; the SDK's
   crumb goes back only after Dart's answer was written onto it and read back), NEVER blocks (register, arm the deadline, post to the platform thread, return; the SDK's callback
   runs exactly once). Deadlines: Dart 8 s < native 9 s < the iOS SDK's 10 s; Android has no SDK timeout and never recycles an unanswered crumb, so native always answers. iOS uses the
   class method, never the delegate. The SDK's filter stays installed while an engine is gone (drop, not record). Guard: `test/breadcrumb_filter_drift_test.dart`.

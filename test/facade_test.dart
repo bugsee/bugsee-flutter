@@ -627,6 +627,15 @@ void main() {
       ]);
     });
 
+    test('each flag is forwarded to its own parameter', () async {
+      await Bugsee.deleteCollectedDataOnDevice(includingIntermediate: true);
+      await Bugsee.deleteCollectedDataOnDevice(includingBundles: true);
+      expect(native.calls, [
+        'deleteCollectedData(true, false)',
+        'deleteCollectedData(false, true)',
+      ]);
+    });
+
     test(
       'a SDK that is not stopped is refused before native deletes',
       () async {

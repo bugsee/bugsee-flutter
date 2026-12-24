@@ -6,7 +6,8 @@ import 'dart:async';
 import 'package:bugsee_flutter/src/bridge/bridge.dart';
 import 'package:bugsee_flutter/src/bridge/messages.g.dart';
 import 'package:bugsee_flutter/src/facade/breadcrumb.dart';
-import 'package:flutter/foundation.dart' show FlutterError, FlutterErrorDetails;
+import 'package:flutter/foundation.dart'
+    show FlutterError, FlutterErrorDetails, debugPrint;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -208,12 +209,30 @@ void main() {
       expect(reported, isEmpty);
     });
 
-    test('a throw drops, never the original, and is reported', () async {
+    test('a throw drops, never the original, and is not reported', () async {
       await bridge.setBreadcrumbFilter((c) => throw StateError('boom'));
       await native.ask();
       await settle();
       expect(native.answers.single.$2, isNull);
-      expect(reported.single.exception, isA<StateError>());
+      expect(reported, isEmpty);
+    });
+
+    test('a filter failing repeatedly warns only once, type only', () async {
+      final lines = <String>[];
+      final oldPrint = debugPrint;
+      debugPrint = (String? m, {int? wrapWidth}) => lines.add(m ?? '');
+      addTearDown(() => debugPrint = oldPrint);
+      await bridge.setBreadcrumbFilter((c) => throw StateError('secret-data'));
+      for (var i = 0; i < 3; i++) {
+        await native.ask();
+        await settle();
+      }
+      expect(native.answers, hasLength(3));
+      expect(reported, isEmpty);
+      final warned = lines.where((l) => l.contains('breadcrumb filter failed'));
+      expect(warned, hasLength(1));
+      expect(warned.single, contains('StateError'));
+      expect(warned.single, isNot(contains('secret-data')));
     });
 
     test('an async error drops', () async {
@@ -231,7 +250,7 @@ void main() {
       await native.ask();
       await settle();
       expect(native.answers.single.$2, isNull);
-      expect(reported, hasLength(1));
+      expect(reported, isEmpty);
     });
 
     test('data the SDKs cannot carry drops', () async {
@@ -255,7 +274,7 @@ void main() {
         await native.ask();
         await Future<void>.delayed(const Duration(milliseconds: 300));
         expect(native.answers.single.$2, isNull);
-        expect(reported.single.exception, isA<TimeoutException>());
+        expect(reported, isEmpty);
         late.complete(const BugseeBreadcrumb(category: 'a', message: 'late'));
         await settle();
         expect(native.answers, hasLength(1));

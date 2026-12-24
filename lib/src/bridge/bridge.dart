@@ -3,7 +3,12 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
-    show ErrorDescription, FlutterError, FlutterErrorDetails;
+    show
+        ErrorDescription,
+        FlutterError,
+        FlutterErrorDetails,
+        debugPrint,
+        kDebugMode;
 import 'package:flutter/services.dart' show BinaryMessenger;
 
 import '../facade/breadcrumb.dart';
@@ -346,6 +351,12 @@ class BugseeBridge implements BugseeBridgeFlutterApi {
     unawaited(_filterBreadcrumb(request));
   }
 
+  static void _warnBreadcrumbFilter(String message) {
+    if (kDebugMode) debugPrint('bugsee_flutter: $message');
+  }
+
+  bool _warnedBreadcrumbFilter = false;
+
   Future<void> _filterBreadcrumb(BreadcrumbFilterRequestMessage request) async {
     // Fail closed: everything but a valid crumb from the filter is a drop (null).
     BreadcrumbFilterAnswerMessage? answer;
@@ -353,18 +364,17 @@ class BugseeBridge implements BugseeBridgeFlutterApi {
     if (filter != null) {
       try {
         answer = await _runBreadcrumbFilter(filter, request);
-      } catch (error, stack) {
+      } catch (error) {
+        // Never FlutterError.reportError: the message may quote the data the filter redacts, and a
+        // failing filter would raise one error per breadcrumb. Warn once, type only.
         answer = null;
-        _reportSafely(
-          FlutterErrorDetails(
-            exception: error,
-            stack: stack,
-            library: 'bugsee_flutter',
-            context: ErrorDescription(
-              'while running the Bugsee breadcrumb filter (the breadcrumb was dropped)',
-            ),
-          ),
-        );
+        if (!_warnedBreadcrumbFilter) {
+          _warnedBreadcrumbFilter = true;
+          _warnBreadcrumbFilter(
+            'the breadcrumb filter failed (${error.runtimeType}); the breadcrumb was dropped. '
+            'Reported once.',
+          );
+        }
       }
     }
     try {

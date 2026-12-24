@@ -241,7 +241,9 @@ abstract final class Bugsee {
   static Future<void> log(String message, {LogLevel level = LogLevel.info}) =>
       _runtime.log(message, level);
 
-  /// Adds a [BugseeBreadcrumb] to the report's trail. Completes with whether the SDK was handed
+  /// Adds a [BugseeBreadcrumb] to the report's trail. A message is required (the field is nullable
+  /// only because the SDKs' own breadcrumbs have none): without one it throws a
+  /// [BugseeArgumentException] and nothing reaches native. Completes with whether the SDK was handed
   /// it; `false` means it was not: breadcrumb capture is off (**the default on both SDKs**: enable
   /// it with `BugseeOptions(captureBreadcrumbs: true)`), or the SDK is not launching or launched
   /// (before launch, and after [stop]). Handing it over
@@ -260,6 +262,8 @@ abstract final class Bugsee {
   /// **Fails closed**: a filter that throws, returns something invalid or takes longer than
   /// 8 seconds drops that breadcrumb, and so does an app with no Dart filter
   /// running (an engine detached, a hot restart) once one was set: nothing is recorded unfiltered.
+  /// A failure is warned about once in debug builds (the exception type only, never its message,
+  /// which may quote the data being redacted) and is not sent to `FlutterError.onError`.
   /// Only while a filter is set does the plugin install the SDK's own breadcrumb filter, so an app
   /// that sets none keeps its native one. **Setting a Dart filter REPLACES a native breadcrumb
   /// filter the app installed earlier** (on Android also the manifest one,

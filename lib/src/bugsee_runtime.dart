@@ -472,10 +472,9 @@ final class BugseeRuntime {
   Future<bool> addBreadcrumb(BugseeBreadcrumb crumb) async {
     final message = crumb.message;
     if (message == null) {
-      throw ArgumentError.value(
-        crumb.message,
-        'breadcrumb',
-        'a breadcrumb needs a message',
+      throw const BugseeArgumentException(
+        'message',
+        'addBreadcrumb: a breadcrumb needs a message',
       );
     }
     final data = crumb.data == null

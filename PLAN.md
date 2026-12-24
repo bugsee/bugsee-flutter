@@ -1,6 +1,6 @@
 # Bugsee Flutter SDK 10.x: project status
 
-The 7.x rewrite of `bugsee_flutter` (package version `10.0.0-beta.2`; `10.0.0-beta.1` is on pub.dev, the feedback package is not yet) on `main` (formerly the `nextgen` branch, kept as the archive), plus the separate
+The 7.x rewrite of `bugsee_flutter` (package version `10.0.0-beta.2`; on pub.dev, both packages; the feedback package's first version was published by hand, later ones by `release.yml`) on `main` (formerly the `nextgen` branch, kept as the archive), plus the separate
 `bugsee_flutter_feedback` package. **The implementation is feature complete and merged**; what remains is the owner's decisions, the
 known gaps below and the release itself. Sources: the wrapper workbook (`sdk/wrapper-workbook` in `bugsee/specs`, the authoritative
 order of work; how it is met: [doc/workbook-conformance.md](doc/workbook-conformance.md)), the wrapper, options, report and identity specs in the

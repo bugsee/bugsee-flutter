@@ -6,7 +6,11 @@ library;
 
 export 'src/bugsee.dart' show Bugsee;
 export 'src/errors.dart'
-    show AttributeFailure, BugseeArgumentException, BugseeAttributeException;
+    show
+        AttributeFailure,
+        BugseeArgumentException,
+        BugseeAttributeException,
+        BugseeNotStoppedException;
 export 'src/exceptions/error_capture.dart' show IsolateErrorListener;
 export 'src/facade/breadcrumb.dart'
     show BreadcrumbLevel, BugseeBreadcrumb, BugseeBreadcrumbFilter;

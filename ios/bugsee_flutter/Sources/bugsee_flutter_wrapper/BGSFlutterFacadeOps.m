@@ -8,6 +8,7 @@ static NSString *const kInvalidArgument = @"invalid-argument";
 static NSString *const kAttributeRejected = @"attribute-rejected";
 static NSString *const kSdkError = @"sdk-error";
 static NSString *const kNotAttached = @"not-attached";
+static NSString *const kNotStopped = @"not-stopped";
 
 /// Android's `BugseeAttributes.CUSTOM_ATTRIBUTE_MAX_LENGTH_LIMIT`, applied to both platforms so a
 /// string is not accepted on one and dropped on the other. iOS's own limit is on the archived size
@@ -148,6 +149,17 @@ static BugseeSeverityLevel DefaultBugSeverity(void) {
                                  labels:labels];
   }
 }
+- (BOOL)isStopped {
+  Bugsee *bugsee = [Bugsee sharedInstance];
+  return bugsee == nil || bugsee.status == BugseeStatusStopped;
+}
+- (void)deleteCollectedDataIncludingIntermediate:(BOOL)includingIntermediate
+                                 includingBundles:(BOOL)includingBundles
+                                       completion:(void (^)(BOOL))completion {
+  [Bugsee deleteCollectedDataOnDevice:includingIntermediate
+                      includingBundles:includingBundles
+                            completion:completion];
+}
 - (void)uploadSummary:(NSString *)summary
           description:(NSString *)description
              severity:(NSInteger)severity
@@ -213,6 +225,7 @@ static BOOL IsString(id v) {
 + (NSString *)attributeRejected { return kAttributeRejected; }
 + (NSString *)sdkError { return kSdkError; }
 + (NSString *)notAttached { return kNotAttached; }
++ (NSString *)notStopped { return kNotStopped; }
 + (NSInteger)attributeStringMaxLength { return kAttributeStringMaxLength; }
 
 // ---- Attributes --------------------------------------------------------------------------------
@@ -612,6 +625,42 @@ static BOOL IsString(id v) {
     [sdk showReportDialogSummary:summary description:description severity:sdkSeverity labels:checked];
   } @catch (NSException *exception) {
     return SdkFailure(@"showReportDialog", exception);
+  }
+  return Ok(nil);
+}
+
++ (BGSFlutterFacadeResult *)deleteCollectedDataWithSdk:(id<BGSFlutterFacadeSDK>)sdk
+                                 includingIntermediate:(BOOL)includingIntermediate
+                                      includingBundles:(BOOL)includingBundles
+                                            completion:(void (^)(BOOL))completion {
+  // One answer, whatever the SDK does: a second callback is dropped.
+  NSLock *lock = [[NSLock alloc] init];
+  __block BOOL answered = NO;
+  @try {
+    if (![sdk isStopped]) {
+      return Fail(kNotStopped, @"the SDK is not stopped; nothing was deleted");
+    }
+    [sdk deleteCollectedDataIncludingIntermediate:includingIntermediate
+                                  includingBundles:includingBundles
+                                        completion:^(BOOL success) {
+                                          [lock lock];
+                                          const BOOL already = answered;
+                                          answered = YES;
+                                          [lock unlock];
+                                          if (!already) {
+                                            completion(success);
+                                          }
+                                        }];
+  } @catch (NSException *exception) {
+    // A callback the SDK made before throwing has answered already; the failure is for the rest.
+    [lock lock];
+    const BOOL already = answered;
+    answered = YES;
+    [lock unlock];
+    if (already) {
+      return Ok(nil);
+    }
+    return SdkFailure(@"deleteCollectedData", exception);
   }
   return Ok(nil);
 }

@@ -85,6 +85,40 @@ abstract final class Bugsee {
   /// The next [launch] applies the options it is given: this is how the options change.
   static Future<void> stop() => _runtime.stop();
 
+  /// Deletes the data the SDK collected and stored on the device. **Destructive**, and the SDK must
+  /// be stopped (`await Bugsee.stop()`): while it is launching, launched or stopping both SDKs
+  /// refuse and delete nothing, and this throws a [BugseeNotStoppedException]. Await the returned
+  /// Future before calling [launch]: on iOS a launch called during the deletion starts after it,
+  /// but on Android a launch that starts before the queued deletion runs makes it skip (nothing is
+  /// deleted, or with [includingBundles] the bundles are kept) and the result is `false`.
+  ///
+  /// Always deleted: the recorded capture (the rolling video, logs and events kept on disk). The
+  /// same on both SDKs at the versions this plugin pins (Android 7.7.0, iOS 7.2.0); Android 7.3.1
+  /// and earlier did the same, so the old difference is only in what the flags add:
+  ///
+  /// * [includingIntermediate]: also the report snapshots, the data already set aside for a report
+  ///   that is not bundled yet. Default `false`.
+  /// * [includingBundles]: also the finished report bundles, including those not uploaded yet.
+  ///   Default `false`. On iOS a bundle that is uploading, or a report still being bundled, is
+  ///   kept and the result is `false`; call again once it has finished.
+  ///
+  /// iOS documents that crashes not yet reported are kept (the next launch can still report them),
+  /// and so are the baselines its anomaly detection has learned; Android's documentation names
+  /// neither. Reports already uploaded are not touched on either platform. (iOS also has a
+  /// full-wipe overload that deletes those crashes and baselines and cancels in-flight uploads;
+  /// Android has no counterpart, so this plugin does not call it.)
+  ///
+  /// Completes with the SDK's result once it has finished: `true` when the data was deleted,
+  /// `false` when the SDK could not (or refused, in the narrow case a launch began after the
+  /// status was read). On a platform with no SDK it completes with `false`.
+  static Future<bool> deleteCollectedDataOnDevice({
+    bool includingIntermediate = false,
+    bool includingBundles = false,
+  }) => _runtime.deleteCollectedData(
+    includingIntermediate: includingIntermediate,
+    includingBundles: includingBundles,
+  );
+
   /// The status the SDK last announced to this app (`launching`, `launched`, `stopping`,
   /// `stopped`), or [BugseeStatus.stopped] before it announced one.
   ///

@@ -1658,6 +1658,13 @@ protocol BugseeBridgeHostApi {
   /// false is the per-call option of Android 7.7.0 (`ReportOptions.VideoIncluded`) and iOS 7.2.0
   /// (`BugseeReportOptionVideoIncluded`): this report is made without the video; true passes no option.
   func upload(summary: String, description: String, severity: Int64?, labels: [String]?, videoIncluded: Bool) throws
+  /// Deletes the data the SDK collected on disk (`Bugsee.deleteCollectedDataOnDevice`). The SDK
+  /// must be stopped: native answers `not-stopped` otherwise, nothing reaches the SDK. The recorded
+  /// capture goes on both SDKs (at Android 7.7.0 / iOS 7.2.0) whatever the flags say;
+  /// [includingIntermediate] adds the report snapshots, [includingBundles] the finished report
+  /// bundles waiting for upload. Answers the SDK's result (true: deleted), once, when it has
+  /// finished: the SDK calls back on the main thread, asynchronously.
+  func deleteCollectedData(includingIntermediate: Bool, includingBundles: Bool) async throws -> Bool
   /// Hands a batch of captured network events to the SDK through the wrapper channel, in order.
   /// Returns how many the SDK was handed: native drops the rest without error (the SDK is not
   /// launched, `capture.network` is off, the plugin has no channel yet, a malformed event). Never
@@ -2740,6 +2747,30 @@ class BugseeBridgeHostApiSetup {
       }
     } else {
       uploadChannel.setMessageHandler(nil)
+    }
+    /// Deletes the data the SDK collected on disk (`Bugsee.deleteCollectedDataOnDevice`). The SDK
+    /// must be stopped: native answers `not-stopped` otherwise, nothing reaches the SDK. The recorded
+    /// capture goes on both SDKs (at Android 7.7.0 / iOS 7.2.0) whatever the flags say;
+    /// [includingIntermediate] adds the report snapshots, [includingBundles] the finished report
+    /// bundles waiting for upload. Answers the SDK's result (true: deleted), once, when it has
+    /// finished: the SDK calls back on the main thread, asynchronously.
+    let deleteCollectedDataChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.deleteCollectedData\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      deleteCollectedDataChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let includingIntermediateArg = args[0] as! Bool
+        let includingBundlesArg = args[1] as! Bool
+        Task { @MainActor in
+          do {
+            let result = try await api.deleteCollectedData(includingIntermediate: includingIntermediateArg, includingBundles: includingBundlesArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      deleteCollectedDataChannel.setMessageHandler(nil)
     }
     /// Hands a batch of captured network events to the SDK through the wrapper channel, in order.
     /// Returns how many the SDK was handed: native drops the rest without error (the SDK is not

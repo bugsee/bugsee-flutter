@@ -3970,6 +3970,15 @@ public class Messages {
      */
     void upload(@NonNull String summary, @NonNull String description, @Nullable Long severity, @Nullable List<String> labels, @NonNull Boolean videoIncluded);
     /**
+     * Deletes the data the SDK collected on disk (`Bugsee.deleteCollectedDataOnDevice`). The SDK
+     * must be stopped: native answers `not-stopped` otherwise, nothing reaches the SDK. The recorded
+     * capture goes on both SDKs (at Android 7.7.0 / iOS 7.2.0) whatever the flags say;
+     * [includingIntermediate] adds the report snapshots, [includingBundles] the finished report
+     * bundles waiting for upload. Answers the SDK's result (true: deleted), once, when it has
+     * finished: the SDK calls back on the main thread, asynchronously.
+     */
+    void deleteCollectedData(@NonNull Boolean includingIntermediate, @NonNull Boolean includingBundles, @NonNull Result<Boolean> result);
+    /**
      * Hands a batch of captured network events to the SDK through the wrapper channel, in order.
      * Returns how many the SDK was handed: native drops the rest without error (the SDK is not
      * launched, `capture.network` is off, the plugin has no channel yet, a malformed event). Never
@@ -5461,6 +5470,36 @@ public class Messages {
                   wrapped = wrapError(exception);
                 }
                 reply.reply(wrapped);
+              });
+        } else {
+          channel.setMessageHandler(null);
+        }
+      }
+      {
+        BasicMessageChannel<Object> channel =
+            new BasicMessageChannel<>(
+                binaryMessenger, "dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.deleteCollectedData" + messageChannelSuffix, getCodec());
+        if (api != null) {
+          channel.setMessageHandler(
+              (message, reply) -> {
+                ArrayList<Object> wrapped = new ArrayList<>();
+                ArrayList<Object> args = (ArrayList<Object>) message;
+                Boolean includingIntermediateArg = (Boolean) args.get(0);
+                Boolean includingBundlesArg = (Boolean) args.get(1);
+                Result<Boolean> resultCallback =
+                    new Result<Boolean>() {
+                      public void success(Boolean result) {
+                        wrapped.add(0, result);
+                        reply.reply(wrapped);
+                      }
+
+                      public void error(Throwable error) {
+                        ArrayList<Object> wrappedError = wrapError(error);
+                        reply.reply(wrappedError);
+                      }
+                    };
+
+                api.deleteCollectedData(includingIntermediateArg, includingBundlesArg, resultCallback);
               });
         } else {
           channel.setMessageHandler(null);

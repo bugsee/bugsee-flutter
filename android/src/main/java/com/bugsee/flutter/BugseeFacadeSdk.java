@@ -183,6 +183,20 @@ final class BugseeFacadeSdk implements FacadeOps.Sdk {
     }
 
     @Override
+    public boolean isStopped() {
+        return Bugsee.getStatus() == BugseeStatus.Stopped;
+    }
+
+    @Override
+    public void deleteCollectedData(
+            final boolean includingIntermediate,
+            final boolean includingBundles,
+            @NonNull final FacadeOps.Done done
+    ) {
+        Bugsee.deleteCollectedDataOnDevice(includingIntermediate, includingBundles, done::accept);
+    }
+
+    @Override
     public void upload(
             @NonNull final String summary,
             @NonNull final String description,

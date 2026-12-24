@@ -2948,6 +2948,36 @@ class BugseeBridgeHostApi {
     );
   }
 
+  /// Deletes the data the SDK collected on disk (`Bugsee.deleteCollectedDataOnDevice`). The SDK
+  /// must be stopped: native answers `not-stopped` otherwise, nothing reaches the SDK. The recorded
+  /// capture goes on both SDKs (at Android 7.7.0 / iOS 7.2.0) whatever the flags say;
+  /// [includingIntermediate] adds the report snapshots, [includingBundles] the finished report
+  /// bundles waiting for upload. Answers the SDK's result (true: deleted), once, when it has
+  /// finished: the SDK calls back on the main thread, asynchronously.
+  Future<bool> deleteCollectedData(
+    bool includingIntermediate,
+    bool includingBundles,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.bugsee_flutter.BugseeBridgeHostApi.deleteCollectedData$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[includingIntermediate, includingBundles],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
   /// Hands a batch of captured network events to the SDK through the wrapper channel, in order.
   /// Returns how many the SDK was handed: native drops the rest without error (the SDK is not
   /// launched, `capture.network` is off, the plugin has no channel yet, a malformed event). Never

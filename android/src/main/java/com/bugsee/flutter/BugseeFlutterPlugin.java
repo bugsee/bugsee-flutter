@@ -980,6 +980,26 @@ public class BugseeFlutterPlugin
         });
     }
 
+    @Override
+    public void deleteCollectedData(
+            @NonNull final Boolean includingIntermediate,
+            @NonNull final Boolean includingBundles,
+            @NonNull final Messages.Result<Boolean> result
+    ) {
+        final FacadeOps.Sdk current = facade;
+        if (current == null) {
+            result.error(new Messages.FlutterError(FacadeOps.NOT_ATTACHED,
+                    "the plugin is not attached to an engine", null));
+            return;
+        }
+        try {
+            FacadeOps.deleteCollectedData(current, includingIntermediate, includingBundles,
+                    deleted -> onMain(() -> result.success(deleted)));
+        } catch (final FacadeOps.Failure failure) {
+            result.error(new Messages.FlutterError(failure.code, failure.getMessage(), null));
+        }
+    }
+
     // ---- Network capture (Phase 5b; see NetworkOps) ---------------------------------------------
 
     @NonNull

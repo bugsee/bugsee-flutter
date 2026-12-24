@@ -610,6 +610,76 @@ void main() {
     });
   });
 
+  group('deleteCollectedDataOnDevice', () {
+    test('stopped: defaults keep the snapshots and bundles; the SDK result comes back', () async {
+      expect(await Bugsee.deleteCollectedDataOnDevice(), isTrue);
+      native.deleteResult = false;
+      expect(
+        await Bugsee.deleteCollectedDataOnDevice(
+          includingIntermediate: true,
+          includingBundles: true,
+        ),
+        isFalse,
+      );
+      expect(native.calls, [
+        'deleteCollectedData(false, false)',
+        'deleteCollectedData(true, true)',
+      ]);
+    });
+
+    test('each flag is forwarded to its own parameter', () async {
+      await Bugsee.deleteCollectedDataOnDevice(includingIntermediate: true);
+      await Bugsee.deleteCollectedDataOnDevice(includingBundles: true);
+      expect(native.calls, [
+        'deleteCollectedData(true, false)',
+        'deleteCollectedData(false, true)',
+      ]);
+    });
+
+    test(
+      'a SDK that is not stopped is refused before native deletes',
+      () async {
+        for (final name in ['launching', 'launched', 'stopping']) {
+          native.statusName = name;
+          await expectLater(
+            Bugsee.deleteCollectedDataOnDevice(),
+            throwsA(
+              isA<BugseeNotStoppedException>().having(
+                (e) => e.status?.name,
+                'status',
+                name,
+              ),
+            ),
+          );
+        }
+        expect(native.calls, isEmpty, reason: 'nothing may reach the deletion');
+      },
+    );
+
+    test('native finding the SDK not stopped is the same exception', () async {
+      native.failNext = refusal(FacadeWire.notStopped, 'launched');
+      await expectLater(
+        Bugsee.deleteCollectedDataOnDevice(),
+        throwsA(isA<BugseeNotStoppedException>()),
+      );
+    });
+
+    test(
+      'an SDK failure is a BugseeException; no SDK is a no-op false',
+      () async {
+        native.failNext = refusal(FacadeWire.sdkError, 'boom');
+        await expectLater(
+          Bugsee.deleteCollectedDataOnDevice(),
+          throwsA(isA<BugseeException>()),
+        );
+        native.calls.clear();
+        platform = null;
+        expect(await Bugsee.deleteCollectedDataOnDevice(), isFalse);
+        expect(native.calls, isEmpty);
+      },
+    );
+  });
+
   group('blackout', () {
     test('start, end and read back', () async {
       expect(await Bugsee.isBlackout(), isFalse);

@@ -37,6 +37,7 @@ final class FacadeOps {
     static final String ATTRIBUTE_REJECTED = "attribute-rejected";
     static final String SDK_ERROR = "sdk-error";
     static final String NOT_ATTACHED = "not-attached";
+    static final String NOT_STOPPED = "not-stopped";
 
     /**
      * The longest attribute string Android keeps, in UTF-16 units: {@code BugseeAttributes}
@@ -47,6 +48,11 @@ final class FacadeOps {
 
     /** {@code Float.MAX_VALUE}: Android refuses a double at or above it, silently. */
     static final double ATTRIBUTE_NUMBER_LIMIT = (double) Float.MAX_VALUE;
+
+    /** Its own interface: {@code java.util.function} needs API 24, minSdk is 21. */
+    interface Done {
+        void accept(@Nullable Boolean result);
+    }
 
     /** Why a call did not go through: reported to Dart under {@link #code}. */
     static final class Failure extends Exception {
@@ -127,6 +133,18 @@ final class FacadeOps {
                 @Nullable String description,
                 @Nullable IssueSeverity severity,
                 @Nullable ArrayList<String> labels);
+
+        /** Whether the SDK status is {@code Stopped} (not Launching, Launched or Stopping). */
+        boolean isStopped();
+
+        /**
+         * {@code Bugsee.deleteCollectedDataOnDevice(includingIntermediate, includingBundles, cb)}:
+         * the SDK calls {@code done} (on the main thread, true on success) once, also when it refuses.
+         */
+        void deleteCollectedData(
+                boolean includingIntermediate,
+                boolean includingBundles,
+                @NonNull Done done);
 
         void upload(
                 @NonNull String summary,
@@ -575,6 +593,42 @@ final class FacadeOps {
             sdk.upload(summary, description, sev, checked, videoIncluded);
         } catch (final RuntimeException e) {
             throw sdkError("upload", e);
+        }
+    }
+
+    // ---- Delete collected data ------------------------------------------------------------------
+
+    /**
+     * Deletes the collected data on disk; {@code done} receives the SDK's result, once. Needs a
+     * stopped SDK: the SDK (v7.7.0 {@code BugseeInternal}) refuses otherwise and answers false, which
+     * would read as "could not delete", so the refusal is told apart here as {@link #NOT_STOPPED}.
+     * An SDK that throws is {@link #SDK_ERROR} and never calls {@code done}.
+     */
+    static void deleteCollectedData(
+            @NonNull final Sdk sdk,
+            final boolean includingIntermediate,
+            final boolean includingBundles,
+            @NonNull final Done done
+    ) throws Failure {
+        final java.util.concurrent.atomic.AtomicBoolean answered =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        try {
+            if (!sdk.isStopped()) {
+                throw new Failure(NOT_STOPPED, "the SDK is not stopped; nothing was deleted");
+            }
+            sdk.deleteCollectedData(includingIntermediate, includingBundles, result -> {
+                if (answered.compareAndSet(false, true)) {
+                    done.accept(Boolean.TRUE.equals(result));
+                }
+            });
+        } catch (final RuntimeException e) {
+            // The SDK may have answered before it threw: that answer stands, a second reply would
+            // be an IllegalStateException on the main thread. Otherwise claim the answer here, so a
+            // later SDK callback is dropped.
+            if (!answered.compareAndSet(false, true)) {
+                return;
+            }
+            throw sdkError("deleteCollectedData", e);
         }
     }
 

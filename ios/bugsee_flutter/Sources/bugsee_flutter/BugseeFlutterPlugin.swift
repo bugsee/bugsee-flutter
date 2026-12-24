@@ -376,6 +376,26 @@ public class BugseeFlutterPlugin: NSObject, FlutterPlugin, BugseeBridgeHostApi {
         videoIncluded: videoIncluded))
   }
 
+  func deleteCollectedData(includingIntermediate: Bool, includingBundles: Bool) async throws
+    -> Bool
+  {
+    // On the main queue, where the SDK's public API is used; the SDK answers on the main queue too.
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, Error>) in
+      DispatchQueue.main.async {
+        let result = BGSFlutterFacadeOps.deleteCollectedData(
+          sdk: self.facadeSdk, includingIntermediate: includingIntermediate,
+          includingBundles: includingBundles
+        ) { deleted in
+          continuation.resume(returning: deleted)
+        }
+        if let code = result.errorCode {
+          continuation.resume(
+            throwing: PigeonError(code: code, message: result.errorMessage ?? code, details: nil))
+        }
+      }
+    }
+  }
+
   // MARK: Network capture (Phase 5b; see BGSFlutterNetworkOps)
 
   private let networkSdk = BGSFlutterRealNetworkSdk()

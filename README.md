@@ -148,6 +148,7 @@ Bugsee.statusChanges.listen(print);   // launching, launched, stopping, stopped
 await Bugsee.getStatus();             // the SDK's own answer
 await Bugsee.getLaunchOptions();      // what is in effect: yours over the SDK's defaults
 await Bugsee.stop();                  // completes when the SDK has stopped; stop() then launch() is how options change
+await Bugsee.deleteCollectedDataOnDevice(); // destructive; only while stopped (BugseeNotStoppedException otherwise)
 ```
 
 ## Options

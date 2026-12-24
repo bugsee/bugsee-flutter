@@ -25,6 +25,10 @@
 @property(nonatomic) BOOL notifyUrgent;
 @property(nonatomic) BOOL crumbAccepted;
 @property(nonatomic) BOOL running;
+@property(nonatomic) BOOL stopped;
+@property(nonatomic, copy) NSArray<NSNumber *> *deleteFlags;
+@property(nonatomic, copy) void (^deleteCompletion)(BOOL);
+@property(nonatomic) BOOL answerThenThrow;
 /// Mimics the SDK's total-size overflow: the key being overwritten is removed, then the value dropped.
 @property(nonatomic) BOOL removeKeyOnReject;
 @property(nonatomic) NSInteger crumbLevel;
@@ -141,6 +145,21 @@
 }
 - (void)captureViewHierarchy {
   [self record:@"captureViewHierarchy"];
+}
+- (BOOL)isStopped {
+  [self record:@"isStopped"];
+  return self.stopped;
+}
+- (void)deleteCollectedDataIncludingIntermediate:(BOOL)includingIntermediate
+                                 includingBundles:(BOOL)includingBundles
+                                       completion:(void (^)(BOOL))completion {
+  [self record:@"deleteCollectedData"];
+  self.deleteFlags = @[ @(includingIntermediate), @(includingBundles) ];
+  self.deleteCompletion = completion;
+  if (self.answerThenThrow) {
+    completion(YES);
+    @throw [NSException exceptionWithName:@"FakeSdkThrow" reason:@"after answering" userInfo:nil];
+  }
 }
 - (void)showReportDialogSummary:(NSString *)summary
                     description:(NSString *)description
@@ -315,6 +334,7 @@
     [BGSFlutterFacadeOps captureViewHierarchyWithSdk:_sdk],
     [BGSFlutterFacadeOps showReportDialogWithSdk:_sdk summary:nil description:nil severity:nil labels:nil],
     [BGSFlutterFacadeOps uploadWithSdk:_sdk summary:@"s" description:@"d" severity:nil labels:nil videoIncluded:YES],
+    [BGSFlutterFacadeOps deleteCollectedDataWithSdk:_sdk includingIntermediate:NO includingBundles:NO completion:^(BOOL d) {}],
   ];
   for (BGSFlutterFacadeResult *r in all) {
     XCTAssertTrue(r.failed);
@@ -474,6 +494,52 @@
 }
 
 // ---- blackout ---------------------------------------------------------------------------------
+
+- (void)testDeleteCollectedDataNeedsAStoppedSdkAndAnswersOnce {
+  _sdk.stopped = YES;
+  NSMutableArray<NSNumber *> *answers = [NSMutableArray array];
+  BGSFlutterFacadeResult *r = [BGSFlutterFacadeOps deleteCollectedDataWithSdk:_sdk
+                                                        includingIntermediate:YES
+                                                             includingBundles:NO
+                                                                   completion:^(BOOL deleted) {
+                                                                     [answers addObject:@(deleted)];
+                                                                   }];
+  XCTAssertFalse(r.failed);
+  XCTAssertEqualObjects(_sdk.deleteFlags, (@[ @YES, @NO ]));
+  XCTAssertEqual(answers.count, 0u, @"answers when the SDK does");
+  _sdk.deleteCompletion(YES);
+  _sdk.deleteCompletion(NO);
+  XCTAssertEqualObjects(answers, @[ @YES ], @"a second SDK answer is dropped");
+}
+
+- (void)testDeleteCollectedDataThatAnswersThenThrowsAnswersOnce {
+  _sdk.stopped = YES;
+  _sdk.answerThenThrow = YES;
+  NSMutableArray<NSNumber *> *answers = [NSMutableArray array];
+  BGSFlutterFacadeResult *r = [BGSFlutterFacadeOps deleteCollectedDataWithSdk:_sdk
+                                                        includingIntermediate:NO
+                                                             includingBundles:NO
+                                                                   completion:^(BOOL deleted) {
+                                                                     [answers addObject:@(deleted)];
+                                                                   }];
+  XCTAssertFalse(r.failed, @"the SDK answered before it threw");
+  XCTAssertEqualObjects(answers, @[ @YES ]);
+  _sdk.deleteCompletion(NO);
+  XCTAssertEqualObjects(answers, @[ @YES ], @"a later answer is dropped");
+}
+
+- (void)testDeleteCollectedDataIsRefusedWhileTheSdkIsNotStopped {
+  _sdk.stopped = NO;
+  BGSFlutterFacadeResult *r = [BGSFlutterFacadeOps deleteCollectedDataWithSdk:_sdk
+                                                        includingIntermediate:NO
+                                                             includingBundles:NO
+                                                                   completion:^(BOOL deleted) {
+                                                                     XCTFail(@"must not answer");
+                                                                   }];
+  XCTAssertTrue(r.failed);
+  XCTAssertEqualObjects(r.errorCode, BGSFlutterFacadeOps.notStopped);
+  XCTAssertEqualObjects(_sdk.calls, @[ @"isStopped" ]);
+}
 
 - (void)testBlackoutIsPassedThroughAndReadBackFromTheSdk {
   // SDK source (Bugsee.m startBlackout): deliberately NOT gated on launch; the flag is read live

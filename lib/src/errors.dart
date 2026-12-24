@@ -1,6 +1,7 @@
 // Errors the facade methods other than `launch` raise. Public. `BugseeException` itself is in
 // launch.dart (it is the base of `BugseeLaunchException` too).
 import 'launch.dart';
+import 'status.dart';
 
 /// An argument a facade method cannot honour, found before anything reached the SDK: an empty
 /// event name, a trace value that is not a string, number or bool, event parameters with a value
@@ -57,6 +58,21 @@ class BugseeAttributeException extends BugseeException {
       'BugseeAttributeException(${reason.name}, $argument): $message';
 }
 
+/// `Bugsee.deleteCollectedDataOnDevice` was called while the SDK is not stopped; both SDKs refuse
+/// that (and delete nothing), so nothing was deleted. `await Bugsee.stop()` first.
+///
+/// Raised by Dart from a read of the SDK's status, and again when native finds the SDK not stopped
+/// (a launch that began in between): then [status] is null.
+class BugseeNotStoppedException extends BugseeException {
+  const BugseeNotStoppedException(super.message, {this.status, super.cause});
+
+  /// The status the SDK was in, when Dart read it.
+  final BugseeStatus? status;
+
+  @override
+  String toString() => 'BugseeNotStoppedException(${status?.name}): $message';
+}
+
 /// The strings the bridge carries for a facade failure (a PlatformException's `code`), in one
 /// place on the Dart side. Repeated in `FacadeOps.java` and `BGSFlutterFacadeOps.m`;
 /// `test/facade_drift_test.dart` compares the three.
@@ -72,4 +88,7 @@ abstract final class FacadeWire {
 
   /// The plugin is not attached to an engine.
   static const notAttached = 'not-attached';
+
+  /// The call needs a stopped SDK and it is not (`deleteCollectedDataOnDevice`).
+  static const notStopped = 'not-stopped';
 }

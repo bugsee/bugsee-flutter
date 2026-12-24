@@ -23,6 +23,7 @@ void main() {
     FacadeWire.attributeRejected: 'ATTRIBUTE_REJECTED',
     FacadeWire.sdkError: 'SDK_ERROR',
     FacadeWire.notAttached: 'NOT_ATTACHED',
+    FacadeWire.notStopped: 'NOT_STOPPED',
   };
 
   group('the failure codes are the same in Dart, Java and Objective-C', () {
@@ -48,6 +49,7 @@ void main() {
         'AttributeRejected': FacadeWire.attributeRejected,
         'SdkError': FacadeWire.sdkError,
         'NotAttached': FacadeWire.notAttached,
+        'NotStopped': FacadeWire.notStopped,
       });
     });
 
@@ -57,6 +59,7 @@ void main() {
         'attributeRejected',
         'sdkError',
         'notAttached',
+        'notStopped',
       ]) {
         expect(
           objcHeader,
@@ -77,6 +80,10 @@ void main() {
       expect(
         objcOps,
         contains('+ (NSString *)notAttached { return kNotAttached; }'),
+      );
+      expect(
+        objcOps,
+        contains('+ (NSString *)notStopped { return kNotStopped; }'),
       );
     });
 

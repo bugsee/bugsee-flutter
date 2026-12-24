@@ -26,6 +26,10 @@ class FacadeFake extends BugseeBridgeHostApi {
   bool blackout = false;
   bool exceptionAccepted = true;
 
+  /// What `status()` answers, and what `deleteCollectedData` answers.
+  String statusName = 'stopped';
+  bool deleteResult = true;
+
   Phases? phases;
 
   // ---- Report files (Phase 6) and created reports: scripted answers, calls recorded --------
@@ -168,6 +172,18 @@ class FacadeFake extends BugseeBridgeHostApi {
   @override
   Future<void> log(String message, int level) async =>
       _record('log', [message, level], null);
+
+  @override
+  Future<String> status() async => statusName;
+
+  @override
+  Future<bool> deleteCollectedData(
+    bool includingIntermediate,
+    bool includingBundles,
+  ) async => _record('deleteCollectedData', [
+    includingIntermediate,
+    includingBundles,
+  ], deleteResult);
 
   @override
   Future<void> startBlackout() async {

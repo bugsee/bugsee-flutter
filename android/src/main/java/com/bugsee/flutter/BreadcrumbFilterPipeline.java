@@ -165,6 +165,7 @@ final class BreadcrumbFilterPipeline {
     /** Most recently attached first. */
     private final List<Registration> registrations = new CopyOnWriteArrayList<>();
     private final Map<String, Pending> pending = new ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicBoolean fullWarned = new java.util.concurrent.atomic.AtomicBoolean();
     private final AtomicLong counter = new AtomicLong();
     private final Object lock = new Object();
     private volatile boolean installed;
@@ -271,6 +272,10 @@ final class BreadcrumbFilterPipeline {
                 target = r;
                 break;
             }
+        }
+        if (target != null && pending.size() >= MAX_PENDING && fullWarned.compareAndSet(false, true)) {
+            // Once per process, no crumb content: a slow filter makes the crumbs beyond the cap drop.
+            Log.w(TAG, "breadcrumb filter: " + MAX_PENDING + " crumbs are waiting for the Dart filter; the rest are dropped");
         }
         if (target == null || pending.size() >= MAX_PENDING) {
             drop(callback);

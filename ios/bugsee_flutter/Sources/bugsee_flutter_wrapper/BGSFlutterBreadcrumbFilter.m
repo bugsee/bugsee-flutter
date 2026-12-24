@@ -476,11 +476,13 @@ static id CopyValue(id value, NSUInteger depth) {
   crumb.type = answer.type;
   crumb.data = data;
   if (![crumb.category isEqualToString:answer.category] || crumb.level != level ||
-      !(crumb.message == answer.message || [crumb.message isEqualToString:answer.message]) || ![crumb.type isEqualToString:answer.type]) {
+      // The SDK may store a missing message as @"" (and read it back so): nil and @"" are the same answer.
+      ![(crumb.message ?: @"") isEqualToString:(answer.message ?: @"")] || ![crumb.type isEqualToString:answer.type]) {
     return NO;
   }
   NSDictionary *stored = crumb.data;
-  return data == nil ? stored == nil : [stored isEqualToDictionary:data];
+  // A missing and an empty dictionary are the same answer (the SDK may normalise one to the other).
+  return [(stored ?: @{}) isEqualToDictionary:(data ?: @{})];
 }
 
 @end

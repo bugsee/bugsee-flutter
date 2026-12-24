@@ -501,11 +501,14 @@ final class BreadcrumbFilterPipeline {
         target.setData(data);
         if (!answer.category.equals(target.getCategory())
                 || level != target.getLevel()
-                || !Objects.equals(answer.message, target.getMessage())
+                || !Objects.equals(answer.message == null ? "" : answer.message,
+                        target.getMessage() == null ? "" : target.getMessage())
                 || !answer.type.equals(target.getType())) {
             return false;
         }
         final Map<String, Object> stored = target.getData();
-        return data == null ? stored == null : stored != null && stored.equals(data);
+        // A missing and an empty map are the same answer (the SDK may normalise one to the other).
+        final boolean storedEmpty = stored == null || stored.isEmpty();
+        return data == null || data.isEmpty() ? storedEmpty : stored != null && stored.equals(data);
     }
 }

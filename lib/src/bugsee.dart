@@ -470,7 +470,7 @@ abstract final class Bugsee {
   /// ```dart
   /// final started = DateTime.now();
   /// try {
-  ///   final response = await cupertinoClient.get(uri);
+  ///   final response = await grpcLikeClient.get(uri);
   ///   await Bugsee.addNetworkEvent(BugseeNetworkExchange(
   ///     method: 'GET',
   ///     url: uri.toString(),

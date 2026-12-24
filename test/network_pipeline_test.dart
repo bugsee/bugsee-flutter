@@ -222,6 +222,14 @@ void main() {
       },
     );
 
+    test('submitAll still refuses a group with oversized headers', () async {
+      final huge = {'x': 'y' * (9 * 1024 * 1024)};
+      final rig = Rig();
+      expect(rig.pipeline.submitAll([event('a', headers: huge)]), isFalse);
+      expect(rig.pipeline.queued, 0);
+      expect(rig.pipeline.stats.droppedQueueFull, 1);
+    });
+
     test('what left the queue frees its room', () async {
       final rig = Rig(maxQueuedEvents: 2, maxBatchEvents: 1);
       rig.pipeline.submit(event('a'));

@@ -39,8 +39,8 @@ import java.util.Map;
  * <p>The SDK exposes a wrapper-attributed route for this, {@code BugseeWrapperChannel}
  * (v7.4.2 {@code BugseeWrapperChannelImpl}); {@link NetworkChannelHolder} keeps the channel the
  * SDK hands the current wrapper registration. Network events carry no source attribution at
- * 7.4.2 (only {@code log} does): the {@code mechanism} field ({@code dart:io}) is what says where
- * an event came from.
+ * 7.4.2 (only {@code log} does): the {@code mechanism} field ({@code dart:io} for the capture,
+ * {@code manual} for {@code Bugsee.addNetworkEvent}) is what says where an event came from.
  */
 final class NetworkOps {
 

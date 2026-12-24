@@ -58,7 +58,7 @@ the app reports itself (`Bugsee.addNetworkEvent`, below) carries `mechanism: man
                                          │ BugseeNetworkEvent (before / redirect / complete / error / abort)
                                          ▼
                               NetworkPipeline.submit            O(1), never blocks, never throws
-                                         │ bounded FIFO (512 events / 8 MiB), drops NEW events when full (counted)
+                                         │ bounded FIFO (512 events / 8 MiB; an empty queue may exceed it by the bodies' cap), drops NEW events when full (counted)
                                          ▼   (a later event-loop turn, slices of 4 ms)
                             Dart filter  (fail closed: throw / hang / junk drops the event)
                                          ▼
@@ -124,7 +124,7 @@ exchange with a `BugseeNetworkExchange` (`method`, `url`, optional `requestHeade
 
 ```dart
 final started = DateTime.now();
-final response = await client.get(uri);               // a cupertino_http / cronet_http client
+final response = await client.get(uri);               // a client no capture records (not one the SDK already intercepts)
 await Bugsee.addNetworkEvent(BugseeNetworkExchange(
   method: 'GET', url: uri.toString(),
   statusCode: response.statusCode, responseHeaders: response.headers, responseBody: response.body,
@@ -317,7 +317,7 @@ options are read again. A failure to read leaves nothing accepted.
 * The queue's byte budget counts two bytes per UTF-16 unit (an O(1) upper bound: `submit` runs on the app's isolate), so a body
   near the 2 MiB cap weighs about 4 MiB and a second one queued before the first drains is dropped as `droppedQueueFull`
   (counted, warned once).
-* The queue holds 512 events and 8 MiB; a burst the native side cannot absorb drops the newest events and says so
+* The queue holds 512 events and 8 MiB (an empty queue takes one exchange over that by at most its bodies at the 2 MiB cap, never more); a burst the native side cannot absorb drops the newest events and says so
   in `networkCaptureStats`.
 * **A body-size limit above 2 MiB is capped at 2 MiB** (`NetworkPolicy.maxBodyBytes`): memory is the cap times the requests in
   flight, and the queue's byte budget must hold a few events. A body over the cap is `size_too_large`, as if it were over the

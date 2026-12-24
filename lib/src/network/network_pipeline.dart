@@ -206,10 +206,15 @@ final class NetworkPipeline {
         bytes += estimateBytes(event);
       }
       if (_queue.length + events.length > maxQueuedEvents ||
-          // An empty queue takes a group of any size (bounded by the body limit): the budget
-          // protects against a backlog, and refusing an exchange whose two large bodies exceed
-          // it alone would drop traffic the dart:io capture keeps.
-          (_queuedBytes > 0 && _queuedBytes + bytes > maxQueuedBytes)) {
+          // An empty queue takes a group over the budget only by what bodies at their cap can
+          // add (2 MiB each, two bytes a unit): the budget protects against a backlog, and
+          // refusing an exchange whose two large bodies exceed it alone would drop traffic.
+          // Oversized headers or URL beyond that allowance are still refused (bounded memory).
+          _queuedBytes + bytes >
+              maxQueuedBytes +
+                  (_queuedBytes > 0
+                      ? 0
+                      : events.length * 2 * NetworkPolicy.maxBodyBytes)) {
         _droppedFull += events.length;
         if (!_warnedFull) {
           _warnedFull = true;

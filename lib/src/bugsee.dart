@@ -501,9 +501,10 @@ abstract final class Bugsee {
   /// SDK's status and options, for at most 2 seconds, then answers `false`. Do not report an exchange the capture already records (a
   /// `dart:io` request), or it appears twice.
   ///
-  /// Throws a [BugseeArgumentException] for a clearly invalid exchange (an empty method, a URL
-  /// without scheme and host, neither or both of a status code and an error, a status outside
-  /// 100 to 599, a negative duration); it never carries the offending value. Throws a
+  /// Throws a [BugseeArgumentException] for a clearly invalid exchange (an empty or non-token
+  /// method, a URL without scheme and host, neither or both of a status code and an error, a
+  /// blank error text, response headers or a body next to an error, a status outside 100 to 599,
+  /// a negative duration); it never carries the offending value. Throws a
   /// [BugseeException] when called from a background isolate. Never throws otherwise.
   static Future<bool> addNetworkEvent(BugseeNetworkExchange exchange) =>
       _runtime.addNetworkEvent(exchange);

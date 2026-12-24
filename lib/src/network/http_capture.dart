@@ -119,21 +119,6 @@ bool isHttpCaptureInEffect() {
   }
 }
 
-String _errorShort(Object error) {
-  var text = _scrub(error.toString());
-  final newline = text.indexOf('\n');
-  if (newline >= 0) text = text.substring(0, newline);
-  if (text.length > 200) text = '${text.substring(0, 200)}...';
-  return text;
-}
-
-String _errorLong(Object error) {
-  final text = _scrub(error.toString());
-  return text.length > 2000 ? '${text.substring(0, 2000)}...' : text;
-}
-
-String _scrub(String text) => scrubErrorText(text);
-
 Map<String, String> _headersOf(HttpHeaders headers) {
   final map = <String, String>{};
   headers.forEach(
@@ -225,8 +210,8 @@ final class _Exchange {
         size: size,
         statusCode: statusCode,
         statusText: statusText,
-        error: error == null ? null : _errorShort(error),
-        errorDescription: error == null ? null : _errorLong(error),
+        error: error == null ? null : errorShort(error.toString()),
+        errorDescription: error == null ? null : errorLong(error.toString()),
         redirectedFrom: redirectedFrom,
         timings: timings,
       ),

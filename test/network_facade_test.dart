@@ -487,6 +487,15 @@ void main() {
       },
     );
 
+    test('a long multi-line error is cut like a captured one', () async {
+      final text = 'first line\n${'x' * 3000}';
+      await Bugsee.addNetworkEvent(ok(statusCode: null, error: text));
+      await runtime.network.pipeline.flush();
+      final error = host.sent[1];
+      expect(error.errorShortMessage, 'first line');
+      expect(error.errorDescription!.length, lessThanOrEqualTo(2003));
+    });
+
     test('the age says when it happened', () async {
       final started = DateTime.now().subtract(const Duration(seconds: 5));
       await Bugsee.addNetworkEvent(

@@ -150,7 +150,7 @@ await Bugsee.addNetworkEvent(BugseeNetworkExchange(
   the filter or the SDK may still drop it, and `networkCaptureStats` counts what happens next (two events per exchange).
 * A clearly invalid exchange is a `BugseeArgumentException` (the facade's own error, which never carries the value): an
   empty or non-token method, a URL without scheme and host, neither or both of `statusCode` and `error`, a status outside
-  100 to 599, response fields next to an `error`, a negative `duration`. Anything else never throws. From a background
+  100 to 599, a blank `error` text, response headers or a body next to an `error`, a negative `duration`. Anything else never throws. From a background
   isolate it is a `BugseeException`, as for `installNetworkCapture`.
 * `startTime`/`duration` become the events' age (`before` at the start, the second event at start + duration; a start in
   the future is now; an age over an hour is stamped as an hour, as for every event). Without `startTime` the exchange

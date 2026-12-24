@@ -180,15 +180,15 @@ List<BugseeNetworkEvent> exchangeEvents(
   ];
   final error = exchange.error;
   if (error != null) {
-    final text = scrubErrorText(error.trim());
+    final text = error.trim();
     events.add(
       stampedNetworkEvent(
         id: id,
         stage: NetworkStage.error,
         method: method,
         url: url,
-        error: text,
-        errorDescription: text,
+        error: errorShort(text),
+        errorDescription: errorLong(text),
         timings: duration > Duration.zero
             ? <String, double>{'total': duration.inMicroseconds / 1000.0}
             : null,
